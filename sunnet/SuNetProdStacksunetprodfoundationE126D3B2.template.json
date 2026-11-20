@@ -1,0 +1,308 @@
+{
+    "Resources": {
+        "sunetprodfoundations3bsunetprodfoundations3bs33E6C1AA8": {
+            "Type": "AWS::S3::Bucket",
+            "Properties": {
+                "BucketEncryption": {
+                    "ServerSideEncryptionConfiguration": [
+                        { "ServerSideEncryptionByDefault": { "SSEAlgorithm": "AES256" } }
+                    ]
+                },
+                "BucketName": "p-up-backup-00",
+                "LifecycleConfiguration": {
+                    "Rules": [
+                        { "AbortIncompleteMultipartUpload": { "DaysAfterInitiation": 7 }, "Status": "Enabled" },
+                        { "NoncurrentVersionExpiration": { "NoncurrentDays": 7 }, "Status": "Enabled" }
+                    ]
+                },
+                "VersioningConfiguration": { "Status": "Enabled" }
+            },
+            "UpdateReplacePolicy": "Retain",
+            "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundations3bsunetprodfoundations3bs3Policy44D3F1A8": {
+            "Type": "AWS::S3::BucketPolicy",
+            "Properties": {
+                "Bucket": { "Ref": "sunetprodfoundations3bsunetprodfoundations3bs33E6C1AA8" },
+                "PolicyDocument": {
+                    "Statement": [
+                        {
+                            "Action": "s3:*",
+                            "Condition": { "Bool": { "aws:SecureTransport": "false" } },
+                            "Effect": "Deny",
+                            "Principal": { "AWS": "*" },
+                            "Resource": [
+                                { "Fn::GetAtt": ["sunetprodfoundations3bsunetprodfoundations3bs33E6C1AA8", "Arn"] },
+                                { "Fn::Join": ["", [{ "Fn::GetAtt": ["sunetprodfoundations3bsunetprodfoundations3bs33E6C1AA8", "Arn"] }, "/*"]] }
+                            ]
+                        },
+                        {
+                            "Action": "s3:DeleteObjectVersion",
+                            "Effect": "Deny",
+                            "Principal": { "AWS": "*" },
+                            "Resource": [
+                                { "Fn::GetAtt": ["sunetprodfoundations3bsunetprodfoundations3bs33E6C1AA8", "Arn"] },
+                                { "Fn::Join": ["", [{ "Fn::GetAtt": ["sunetprodfoundations3bsunetprodfoundations3bs33E6C1AA8", "Arn"] }, "/*"]] }
+                            ]
+                        },
+                        {
+                            "Action": [
+                                "s3:Abort*", "s3:DeleteObject", "s3:DeleteObject*", "s3:GetBucket*",
+                                "s3:GetObject*", "s3:List*", "s3:PutObject", "s3:PutObjectLegalHold",
+                                "s3:PutObjectRetention", "s3:PutObjectTagging", "s3:PutObjectVersionTagging"
+                            ],
+                            "Condition": { "StringEquals": { "aws:PrincipalAccount": "745660516406" } },
+                            "Effect": "Allow",
+                            "Principal": { "AWS": "*" },
+                            "Resource": [
+                                { "Fn::GetAtt": ["sunetprodfoundations3bsunetprodfoundations3bs33E6C1AA8", "Arn"] },
+                                { "Fn::Join": ["", [{ "Fn::GetAtt": ["sunetprodfoundations3bsunetprodfoundations3bs33E6C1AA8", "Arn"] }, "/*"]] }
+                            ]
+                        }
+                    ],
+                    "Version": "2012-10-17"
+                }
+            }
+        },
+        "sunetprodfoundationsmsunetprodfoundationsmlgB70AD798": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "salt_minion_logs", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationalsunetprodfoundationallg7DD1DE82": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "audit_logs", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationcalsunetprodfoundationcallgEADD43A5": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "cloudwatch_agent_logs", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationaliasunetprodfoundationalialg10AEBAAE": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "appian_login_audit", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationaloasunetprodfoundationaloalg22710FF6": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "appian_logout_audit", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationadlsunetprodfoundationadllg468C070B": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "appian_deletion", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationatsosunetprodfoundationatsolg2C237397": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "appian_tomcat_stdOut", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationajqwsunetprodfoundationajqwlgEC1DE166": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "appian_jwq_monitor", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationaajpsunetprodfoundationaajplg41FC101F": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "appian_ajp_monitor", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationaazasunetprodfoundationaazalgE154CEFE": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "appian_authz_audit", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationdplmntsunetprodfoundationdplmntlg34A13EC6": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "appian_deployment_log", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationagrpsunetprodfoundationagrplg0B7A3C1C": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "appian_groups", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationasvcmgsunetprodfoundationasvcmglg17B26999": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "appian_service_manager", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationaacasunetprodfoundationaacalgF89C8D47": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "appian_admin_console_audit", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationaacuspasunetprodfoundationaacuspalg7AC3821D": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "appian_admin_console_user_start_pages_audit", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationaakasunetprodfoundationaakalgE9FFB772": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "appian_api_key_audit", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationabfasunetprodfoundationabfalgCB2EDD3D": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "appian_blocked_files_audit", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationacsprasunetprodfoundationacspralg8A4007E3": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "appian_csp_report_audit", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationadsdasunetprodfoundationadsdalgBCE73C1E": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "appian_data_store_deletions_audit", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationadasunetprodfoundationadalg3A656246": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "appian_decryption_audit", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationadevopsinfraasunetprodfoundationadevopsinfraalgC5B082EF": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "appian_devops_infrastructure_audit", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationadevopsinfrahasunetprodfoundationadevopsinfrahalg6A37CCE7": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "appian_devops_infrastructure_handler_audit", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationadevopsinfrarasunetprodfoundationadevopsinfraralgD9CCCD9F": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "appian_devops_infrastructure_request_audit", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationafprasunetprodfoundationafpralg368B92CB": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "appian_forgot_password_requests_audit", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationnuasunetprodfoundationnualgA4AB619C": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "appian_news_usage_audit", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationaoacgpmasunetprodfoundationaoacgpmalg7AEACC52": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "appian_oauth_auth_code_grant_for_process_mining_audit", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationaocasunetprodfoundationaocalgE8481C2B": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "appian_oauth_callback_audit", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationaoccgwaasunetprodfoundationaoccgwaalgBB8EFF38": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "appian_oauth_client_credentials_grant_for_web_apis_audit", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationaorasunetprodfoundationaoralg0BF30B3D": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "appian_object_rolemap_audit", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationaprasunetprodfoundationapralg9CCFF03C": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "appian_password_resets_audit", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationaskrasunetprodfoundationaskralg78461B73": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "appian_symmetric_key_requests_audit", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationascsasunetprodfoundationascsalg74BAB82D": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "appian_secure_credentials_store_audit", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationateasunetprodfoundationatealg4E86B386": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "appian_task_errors_audit", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationatorasunetprodfoundationatoralg1D9E268E": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "appian_types_outdated_refs_audit", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationaufasunetprodfoundationaufalgA8B19CFD": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "appian_unscanned_files_audit", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationaucasunetprodfoundationaucalg0D4AEBF9": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "appian_username_changes_audit", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationalidppsunetprodfoundationalidpplgF4B5FDD5": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "appian_login_dpp", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationalodppsunetprodfoundationalodpplg1D74C24F": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "appian_logout_dpp", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationaddppsunetprodfoundationaddpplg4127362C": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "appian_deletion_dpp", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationasudppsunetprodfoundationasudpplg545F4AA0": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "appian_sites_usage_dpp", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationafaddppsunetprodfoundationafaddpplg95E8D9AB": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "appian_file_attachment_downloads_dpp", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationkcsunetprodfoundationkclgEA4C2431": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "kc_server", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationsaltsrvsunetprodfoundationsaltsrvlgF5C28694": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "salt_server_logs", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationvsunetprodfoundationvlg15FFDE75": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "vault_logs", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationk8ssunetprodfoundationk8slg85A1E6D3": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "k8s_logs", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationaumsunetprodfoundationaumlg4AEE3EEF": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "appian_user_management_audit", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationmmaesunetprodfoundationmmaelg4ACB3B3E": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "mission_manager_au16_events", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        },
+        "sunetprodfoundationallsunetprodfoundationalllg115A10C4": {
+            "Type": "AWS::Logs::LogGroup",
+            "Properties": { "LogGroupName": "au16_logging_lambda", "RetentionInDays": 30 },
+            "UpdateReplacePolicy": "Retain", "DeletionPolicy": "Retain"
+        }
+    }
+}
