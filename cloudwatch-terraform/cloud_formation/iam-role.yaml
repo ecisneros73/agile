@@ -1,0 +1,74 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: IAM Role for SuNetProd Au16 Logging Lambda Function
+
+Parameters:
+  AppianUserManagementAuditLogGroupArn:
+    Type: String
+    Description: ARN of the existing "appian_user_management_audit" CloudWatch Log Group
+
+Resources:
+  LamAu16ServiceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: sunetprod-foundation-lamAu16-ServiceRole
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub "arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+        - !Sub "arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole"
+
+  LamAu16ServiceRoleDefaultPolicy:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: sunetprod-foundation-lamAu16-ServiceRole-DefaultPolicy
+      Roles:
+        - !Ref LamAu16ServiceRole
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: SecretsManagerAccess
+            Effect: Allow
+            Action:
+              - secretsmanager:DescribeSecret
+              - secretsmanager:GetSecretValue
+            Resource:
+              - !Sub "arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:appian_postgres/au16-??????"
+              - !Sub "arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:au16-??????"
+              - !Sub "arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:au16/ca_cert.pem-??????"
+              - !Sub "arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:au16/crt.pem-??????"
+              - !Sub "arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:au16/key.pem-??????"
+              - !Sub "arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:keycloak/au16-??????"
+
+          - Sid: CloudWatchLogsInsightsStartQuery
+            Effect: Allow
+            Action:
+              - logs:DescribeLogGroups
+              - logs:DescribeLogStreams
+              - logs:FilterLogEvents
+              - logs:GetLogEvents
+              - logs:GetLogGroupFields
+              - logs:StartQuery
+            Resource:
+              - !Ref AppianUserManagementAuditLogGroupArn
+              - !Sub "${AppianUserManagementAuditLogGroupArn}:*"
+
+          - Sid: CloudWatchLogsInsightsQueryManagement
+            Effect: Allow
+            Action:
+              - logs:DescribeLogGroups
+              - logs:GetQueryResults
+              - logs:StopQuery
+            Resource: "*"
+
+Outputs:
+  RoleArn:
+    Description: ARN of the Lambda execution role
+    Value: !GetAtt LamAu16ServiceRole.Arn
+  RoleName:
+    Description: Name of the Lambda execution role
+    Value: !Ref LamAu16ServiceRole
