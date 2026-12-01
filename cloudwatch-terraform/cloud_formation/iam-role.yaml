@@ -4,7 +4,10 @@ Description: IAM Role for SuNetProd Au16 Logging Lambda Function
 Parameters:
   AppianUserManagementAuditLogGroupArn:
     Type: String
-    Description: ARN of the existing "appian_user_management_audit" CloudWatch Log Group
+    Description: Base ARN (no trailing :*) of the existing "appian_user_management_audit" CloudWatch Log Group
+    Default: "arn:aws-us-gov:logs:us-gov-west-1:745660516406:log-group:appian_user_management_audit"
+    AllowedPattern: "^arn:aws(-[a-z]+)*:logs:[a-z0-9-]+:[0-9]{12}:log-group:[^:]+$"
+    ConstraintDescription: "Must be a base CloudWatch Logs log-group ARN WITHOUT a trailing :*, e.g. arn:aws-us-gov:logs:us-gov-west-1:745660516406:log-group:appian_user_management_audit"
 
 Resources:
   LamAu16ServiceRole:

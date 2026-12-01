@@ -1,0 +1,951 @@
+{
+  "Parameters": {
+    "ExistingEfsFileSystemId": {
+      "Type": "String",
+      "Default": "",
+      "Description": "Optional: existing EFS File System ID to reuse (e.g. fs-0123456789abcdef0). Leave blank to create a new EFS file system."
+    }
+  },
+  "Conditions": {
+    "CreateNewEfs": {
+      "Fn::Equals": [{ "Ref": "ExistingEfsFileSystemId" }, ""]
+    }
+  },
+  "Resources": {
+    "rke2k8ssg": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Properties": {
+        "GroupDescription": "Allow All Traffic Within Kubernette Nodes",
+        "GroupName": "Kubernettes Security Group",
+        "SecurityGroupEgress": [
+          { "CidrIp": "0.0.0.0/0", "Description": "Allow all outbound traffic by default", "IpProtocol": "-1" }
+        ],
+        "SecurityGroupIngress": [
+          { "CidrIp": "0.0.0.0/0", "Description": "Allow SSH", "FromPort": 22, "IpProtocol": "tcp", "ToPort": 22 },
+          { "CidrIp": "0.0.0.0/0", "Description": "Allow 443 from Any", "FromPort": 443, "IpProtocol": "tcp", "ToPort": 443 },
+          { "CidrIp": "10.0.0.0/24", "Description": "Allow 6443 from VPC (NLB)", "FromPort": 6443, "IpProtocol": "tcp", "ToPort": 6443 },
+          { "CidrIp": "10.0.0.0/24", "Description": "Allow 9345 from VPC (NLB)", "FromPort": 9345, "IpProtocol": "tcp", "ToPort": 9345 },
+          { "CidrIp": "10.0.0.0/24", "Description": "Allow 443 from VPC (NLB)", "FromPort": 443, "IpProtocol": "tcp", "ToPort": 443 },
+          { "Description": "Allow HTTPs", "FromPort": 443, "IpProtocol": "tcp", "SourceSecurityGroupId": "sg-025b1a3df2337621a", "ToPort": 443 }
+        ],
+        "Tags": [
+          { "Key": "function", "Value": "rke2" },
+          { "Key": "funding", "Value": "ndoc" },
+          { "Key": "task_order", "Value": "5" },
+          { "Key": "type", "Value": "rke2_rancher" }
+        ],
+        "VpcId": "vpc-03904939c265071d1"
+      }
+    },
+
+    "rke2k8ssgAllowSelfTraffic": {
+      "Type": "AWS::EC2::SecurityGroupIngress",
+      "Properties": {
+        "Description": "Allow Traffic From Itself",
+        "GroupId": { "Fn::GetAtt": ["rke2k8ssg", "GroupId"] },
+        "IpProtocol": "-1",
+        "SourceSecurityGroupId": { "Fn::GetAtt": ["rke2k8ssg", "GroupId"] }
+      }
+    },
+
+    "EfsSecurityGroup": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Condition": "CreateNewEfs",
+      "Properties": {
+        "GroupDescription": "Security group for EFS mount targets - allows NFS from k8s nodes only",
+        "VpcId": "vpc-03904939c265071d1",
+        "SecurityGroupIngress": [
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 2049,
+            "ToPort": 2049,
+            "SourceSecurityGroupId": { "Fn::GetAtt": ["rke2k8ssg", "GroupId"] },
+            "Description": "Allow NFS from RKE2/Rancher cluster nodes"
+          }
+        ],
+        "SecurityGroupEgress": [
+          { "CidrIp": "0.0.0.0/0", "Description": "Allow all outbound traffic by default", "IpProtocol": "-1" }
+        ],
+        "Tags": [
+          { "Key": "function", "Value": "rke2" },
+          { "Key": "funding", "Value": "ndoc" },
+          { "Key": "task_order", "Value": "5" },
+          { "Key": "type", "Value": "rke2_rancher" },
+          { "Key": "Name", "Value": "rke2-efs-sg" }
+        ]
+      }
+    },
+
+    "EfsFileSystem": {
+      "Type": "AWS::EFS::FileSystem",
+      "Condition": "CreateNewEfs",
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain",
+      "Properties": {
+        "Encrypted": true,
+        "BackupPolicy": { "Status": "ENABLED" },
+        "ThroughputMode": "elastic",
+        "LifecyclePolicies": [
+          { "TransitionToIA": "AFTER_14_DAYS" },
+          { "TransitionToPrimaryStorageClass": "AFTER_1_ACCESS" }
+        ],
+        "FileSystemTags": [
+          { "Key": "function", "Value": "rke2" },
+          { "Key": "funding", "Value": "ndoc" },
+          { "Key": "task_order", "Value": "5" },
+          { "Key": "type", "Value": "rke2_rancher" },
+          { "Key": "Name", "Value": "rke2-efs-filesystem" }
+        ]
+      }
+    },
+
+    "EfsMountTargetAZ1": {
+      "Type": "AWS::EFS::MountTarget",
+      "Condition": "CreateNewEfs",
+      "Properties": {
+        "FileSystemId": { "Ref": "EfsFileSystem" },
+        "SubnetId": "subnet-020ba853520ed1ac7",
+        "SecurityGroups": [{ "Ref": "EfsSecurityGroup" }]
+      }
+    },
+
+    "EfsMountTargetAZ2": {
+      "Type": "AWS::EFS::MountTarget",
+      "Condition": "CreateNewEfs",
+      "Properties": {
+        "FileSystemId": { "Ref": "EfsFileSystem" },
+        "SubnetId": "subnet-0fa28aec4c22c5ba1",
+        "SecurityGroups": [{ "Ref": "EfsSecurityGroup" }]
+      }
+    },
+
+    "rke2Node0": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "BlockDeviceMappings": [
+          { "DeviceName": "/dev/sda1", "Ebs": { "VolumeSize": 1024, "VolumeType": "gp3" } },
+          { "DeviceName": "/dev/sdb", "Ebs": { "VolumeSize": 200, "VolumeType": "gp3" } }
+        ],
+        "IamInstanceProfile": "POSTMANINSTANCEROLE",
+        "ImageId": { "Fn::FindInMap": ["rke2Node0AmiMap", { "Ref": "AWS::Region" }, "ami"] },
+        "InstanceType": "m8i.8xlarge",
+        "KeyName": "postman",
+        "PropagateTagsToVolumeOnCreation": true,
+        "SecurityGroupIds": [{ "Fn::GetAtt": ["rke2k8ssg", "GroupId"] }, "sg-025b1a3df2337621a"],
+        "SubnetId": "subnet-020ba853520ed1ac7",
+        "Tags": [
+          { "Key": "function", "Value": "rke2" },
+          { "Key": "funding", "Value": "ndoc" },
+          { "Key": "Name", "Value": "p-up-rke2-0" },
+          { "Key": "task_order", "Value": "5" },
+          { "Key": "type", "Value": "rke2_rancher" }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": ["", [
+              "Content-Type: multipart/mixed; boundary=\"+AWS+CDK+User+Data+Separator==\"\nMIME-Version: 1.0\n\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+              { "Fn::Base64": "#!/bin/bash -xe\naws s3 cp s3://p-up-cdk-01/userdata.sh ./ --no-verify-ssl\nchmod +x ./userdata.sh\n./userdata.sh c21aprke000twzj p-up-rke2-0" },
+              "\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+              { "Fn::Base64": "#!/bin/bash -xe\nreboot now" },
+              "\n--+AWS+CDK+User+Data+Separator==--\n"
+            ]]
+          }
+        }
+      }
+    },
+
+    "rke2Node1": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "BlockDeviceMappings": [
+          { "DeviceName": "/dev/sda1", "Ebs": { "VolumeSize": 1024, "VolumeType": "gp3" } },
+          { "DeviceName": "/dev/sdb", "Ebs": { "VolumeSize": 200, "VolumeType": "gp3" } }
+        ],
+        "IamInstanceProfile": "POSTMANINSTANCEROLE",
+        "ImageId": { "Fn::FindInMap": ["rke2Node1AmiMap", { "Ref": "AWS::Region" }, "ami"] },
+        "InstanceType": "m8i.8xlarge",
+        "KeyName": "postman",
+        "PropagateTagsToVolumeOnCreation": true,
+        "SecurityGroupIds": [{ "Fn::GetAtt": ["rke2k8ssg", "GroupId"] }, "sg-025b1a3df2337621a"],
+        "SubnetId": "subnet-0fa28aec4c22c5ba1",
+        "Tags": [
+          { "Key": "function", "Value": "rke2" },
+          { "Key": "funding", "Value": "ndoc" },
+          { "Key": "Name", "Value": "p-up-rke2-1" },
+          { "Key": "task_order", "Value": "5" },
+          { "Key": "type", "Value": "rke2_rancher" }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": ["", [
+              "Content-Type: multipart/mixed; boundary=\"+AWS+CDK+User+Data+Separator==\"\nMIME-Version: 1.0\n\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+              { "Fn::Base64": "#!/bin/bash -xe\naws s3 cp s3://p-up-cdk-01/userdata.sh ./ --no-verify-ssl\nchmod +x ./userdata.sh\n./userdata.sh c21aprke001twzj p-up-rke2-1" },
+              "\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+              { "Fn::Base64": "#!/bin/bash -xe\nreboot now" },
+              "\n--+AWS+CDK+User+Data+Separator==--\n"
+            ]]
+          }
+        }
+      }
+    },
+
+    "rke2Node2": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "BlockDeviceMappings": [
+          { "DeviceName": "/dev/sda1", "Ebs": { "VolumeSize": 1024, "VolumeType": "gp3" } },
+          { "DeviceName": "/dev/sdb", "Ebs": { "VolumeSize": 200, "VolumeType": "gp3" } }
+        ],
+        "IamInstanceProfile": "POSTMANINSTANCEROLE",
+        "ImageId": { "Fn::FindInMap": ["rke2Node2AmiMap", { "Ref": "AWS::Region" }, "ami"] },
+        "InstanceType": "m8i.8xlarge",
+        "KeyName": "postman",
+        "PropagateTagsToVolumeOnCreation": true,
+        "SecurityGroupIds": [{ "Fn::GetAtt": ["rke2k8ssg", "GroupId"] }, "sg-025b1a3df2337621a"],
+        "SubnetId": "subnet-020ba853520ed1ac7",
+        "Tags": [
+          { "Key": "function", "Value": "rke2" },
+          { "Key": "funding", "Value": "ndoc" },
+          { "Key": "Name", "Value": "p-up-rke2-2" },
+          { "Key": "task_order", "Value": "5" },
+          { "Key": "type", "Value": "rke2_rancher" }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": ["", [
+              "Content-Type: multipart/mixed; boundary=\"+AWS+CDK+User+Data+Separator==\"\nMIME-Version: 1.0\n\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+              { "Fn::Base64": "#!/bin/bash -xe\naws s3 cp s3://p-up-cdk-01/userdata.sh ./ --no-verify-ssl\nchmod +x ./userdata.sh\n./userdata.sh c21aprke002twzj p-up-rke2-2" },
+              "\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+              { "Fn::Base64": "#!/bin/bash -xe\nreboot now" },
+              "\n--+AWS+CDK+User+Data+Separator==--\n"
+            ]]
+          }
+        }
+      }
+    },
+
+    "rke2Node3": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "BlockDeviceMappings": [
+          { "DeviceName": "/dev/sda1", "Ebs": { "VolumeSize": 1024, "VolumeType": "gp3" } },
+          { "DeviceName": "/dev/sdb", "Ebs": { "VolumeSize": 200, "VolumeType": "gp3" } }
+        ],
+        "IamInstanceProfile": "POSTMANINSTANCEROLE",
+        "ImageId": { "Fn::FindInMap": ["rke2Node3AmiMap", { "Ref": "AWS::Region" }, "ami"] },
+        "InstanceType": "m8i.8xlarge",
+        "KeyName": "postman",
+        "PropagateTagsToVolumeOnCreation": true,
+        "SecurityGroupIds": [{ "Fn::GetAtt": ["rke2k8ssg", "GroupId"] }, "sg-025b1a3df2337621a"],
+        "SubnetId": "subnet-0fa28aec4c22c5ba1",
+        "Tags": [
+          { "Key": "function", "Value": "rke2" },
+          { "Key": "funding", "Value": "ndoc" },
+          { "Key": "Name", "Value": "p-up-rke2-3" },
+          { "Key": "task_order", "Value": "5" },
+          { "Key": "type", "Value": "rke2_rancher" }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": ["", [
+              "Content-Type: multipart/mixed; boundary=\"+AWS+CDK+User+Data+Separator==\"\nMIME-Version: 1.0\n\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+              { "Fn::Base64": "#!/bin/bash -xe\naws s3 cp s3://p-up-cdk-01/userdata.sh ./ --no-verify-ssl\nchmod +x ./userdata.sh\n./userdata.sh c21aprke003twzj p-up-rke2-3" },
+              "\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+              { "Fn::Base64": "#!/bin/bash -xe\nreboot now" },
+              "\n--+AWS+CDK+User+Data+Separator==--\n"
+            ]]
+          }
+        }
+      }
+    },
+
+    "rke2Node4": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "BlockDeviceMappings": [
+          { "DeviceName": "/dev/sda1", "Ebs": { "VolumeSize": 1024, "VolumeType": "gp3" } },
+          { "DeviceName": "/dev/sdb", "Ebs": { "VolumeSize": 200, "VolumeType": "gp3" } }
+        ],
+        "IamInstanceProfile": "POSTMANINSTANCEROLE",
+        "ImageId": { "Fn::FindInMap": ["rke2Node4AmiMap", { "Ref": "AWS::Region" }, "ami"] },
+        "InstanceType": "m8i.8xlarge",
+        "KeyName": "postman",
+        "PropagateTagsToVolumeOnCreation": true,
+        "SecurityGroupIds": [{ "Fn::GetAtt": ["rke2k8ssg", "GroupId"] }, "sg-025b1a3df2337621a"],
+        "SubnetId": "subnet-020ba853520ed1ac7",
+        "Tags": [
+          { "Key": "function", "Value": "rke2" },
+          { "Key": "funding", "Value": "ndoc" },
+          { "Key": "Name", "Value": "p-up-rke2-4" },
+          { "Key": "task_order", "Value": "5" },
+          { "Key": "type", "Value": "rke2_rancher" }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": ["", [
+              "Content-Type: multipart/mixed; boundary=\"+AWS+CDK+User+Data+Separator==\"\nMIME-Version: 1.0\n\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+              { "Fn::Base64": "#!/bin/bash -xe\naws s3 cp s3://p-up-cdk-01/userdata.sh ./ --no-verify-ssl\nchmod +x ./userdata.sh\n./userdata.sh c21aprke004twzj p-up-rke2-4" },
+              "\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+              { "Fn::Base64": "#!/bin/bash -xe\nreboot now" },
+              "\n--+AWS+CDK+User+Data+Separator==--\n"
+            ]]
+          }
+        }
+      }
+    },
+
+    "rke2Node5": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "BlockDeviceMappings": [
+          { "DeviceName": "/dev/sda1", "Ebs": { "VolumeSize": 1024, "VolumeType": "gp3" } },
+          { "DeviceName": "/dev/sdb", "Ebs": { "VolumeSize": 200, "VolumeType": "gp3" } }
+        ],
+        "IamInstanceProfile": "POSTMANINSTANCEROLE",
+        "ImageId": { "Fn::FindInMap": ["rke2Node5AmiMap", { "Ref": "AWS::Region" }, "ami"] },
+        "InstanceType": "m8i.8xlarge",
+        "KeyName": "postman",
+        "PropagateTagsToVolumeOnCreation": true,
+        "SecurityGroupIds": [{ "Fn::GetAtt": ["rke2k8ssg", "GroupId"] }, "sg-025b1a3df2337621a"],
+        "SubnetId": "subnet-0fa28aec4c22c5ba1",
+        "Tags": [
+          { "Key": "function", "Value": "rke2" },
+          { "Key": "funding", "Value": "ndoc" },
+          { "Key": "Name", "Value": "p-up-rke2-5" },
+          { "Key": "task_order", "Value": "5" },
+          { "Key": "type", "Value": "rke2_rancher" }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": ["", [
+              "Content-Type: multipart/mixed; boundary=\"+AWS+CDK+User+Data+Separator==\"\nMIME-Version: 1.0\n\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+              { "Fn::Base64": "#!/bin/bash -xe\naws s3 cp s3://p-up-cdk-01/userdata.sh ./ --no-verify-ssl\nchmod +x ./userdata.sh\n./userdata.sh c21aprke005twzj p-up-rke2-5" },
+              "\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+              { "Fn::Base64": "#!/bin/bash -xe\nreboot now" },
+              "\n--+AWS+CDK+User+Data+Separator==--\n"
+            ]]
+          }
+        }
+      }
+    },
+
+    "rke2Node6": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "BlockDeviceMappings": [
+          { "DeviceName": "/dev/sda1", "Ebs": { "VolumeSize": 1024, "VolumeType": "gp3" } },
+          { "DeviceName": "/dev/sdb", "Ebs": { "VolumeSize": 200, "VolumeType": "gp3" } }
+        ],
+        "IamInstanceProfile": "POSTMANINSTANCEROLE",
+        "ImageId": { "Fn::FindInMap": ["rke2Node6AmiMap", { "Ref": "AWS::Region" }, "ami"] },
+        "InstanceType": "m8i.8xlarge",
+        "KeyName": "postman",
+        "PropagateTagsToVolumeOnCreation": true,
+        "SecurityGroupIds": [{ "Fn::GetAtt": ["rke2k8ssg", "GroupId"] }, "sg-025b1a3df2337621a"],
+        "SubnetId": "subnet-020ba853520ed1ac7",
+        "Tags": [
+          { "Key": "function", "Value": "rke2" },
+          { "Key": "funding", "Value": "ndoc" },
+          { "Key": "Name", "Value": "p-up-rke2-6" },
+          { "Key": "task_order", "Value": "5" },
+          { "Key": "type", "Value": "rke2_rancher" }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": ["", [
+              "Content-Type: multipart/mixed; boundary=\"+AWS+CDK+User+Data+Separator==\"\nMIME-Version: 1.0\n\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+              { "Fn::Base64": "#!/bin/bash -xe\naws s3 cp s3://p-up-cdk-01/userdata.sh ./ --no-verify-ssl\nchmod +x ./userdata.sh\n./userdata.sh c21aprke006twzj p-up-rke2-6" },
+              "\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+              { "Fn::Base64": "#!/bin/bash -xe\nreboot now" },
+              "\n--+AWS+CDK+User+Data+Separator==--\n"
+            ]]
+          }
+        }
+      }
+    },
+
+    "rke2Node7": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "BlockDeviceMappings": [
+          { "DeviceName": "/dev/sda1", "Ebs": { "VolumeSize": 1024, "VolumeType": "gp3" } },
+          { "DeviceName": "/dev/sdb", "Ebs": { "VolumeSize": 200, "VolumeType": "gp3" } }
+        ],
+        "IamInstanceProfile": "POSTMANINSTANCEROLE",
+        "ImageId": { "Fn::FindInMap": ["rke2Node7AmiMap", { "Ref": "AWS::Region" }, "ami"] },
+        "InstanceType": "m8i.8xlarge",
+        "KeyName": "postman",
+        "PropagateTagsToVolumeOnCreation": true,
+        "SecurityGroupIds": [{ "Fn::GetAtt": ["rke2k8ssg", "GroupId"] }, "sg-025b1a3df2337621a"],
+        "SubnetId": "subnet-0fa28aec4c22c5ba1",
+        "Tags": [
+          { "Key": "function", "Value": "rke2" },
+          { "Key": "funding", "Value": "ndoc" },
+          { "Key": "Name", "Value": "p-up-rke2-7" },
+          { "Key": "task_order", "Value": "5" },
+          { "Key": "type", "Value": "rke2_rancher" }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": ["", [
+              "Content-Type: multipart/mixed; boundary=\"+AWS+CDK+User+Data+Separator==\"\nMIME-Version: 1.0\n\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+              { "Fn::Base64": "#!/bin/bash -xe\naws s3 cp s3://p-up-cdk-01/userdata.sh ./ --no-verify-ssl\nchmod +x ./userdata.sh\n./userdata.sh c21aprke007twzj p-up-rke2-7" },
+              "\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+              { "Fn::Base64": "#!/bin/bash -xe\nreboot now" },
+              "\n--+AWS+CDK+User+Data+Separator==--\n"
+            ]]
+          }
+        }
+      }
+    },
+
+    "rke2Node8": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "BlockDeviceMappings": [
+          { "DeviceName": "/dev/sda1", "Ebs": { "VolumeSize": 1024, "VolumeType": "gp3" } },
+          { "DeviceName": "/dev/sdb", "Ebs": { "VolumeSize": 200, "VolumeType": "gp3" } }
+        ],
+        "IamInstanceProfile": "POSTMANINSTANCEROLE",
+        "ImageId": { "Fn::FindInMap": ["rke2Node8AmiMap", { "Ref": "AWS::Region" }, "ami"] },
+        "InstanceType": "m8i.8xlarge",
+        "KeyName": "postman",
+        "PropagateTagsToVolumeOnCreation": true,
+        "SecurityGroupIds": [{ "Fn::GetAtt": ["rke2k8ssg", "GroupId"] }, "sg-025b1a3df2337621a"],
+        "SubnetId": "subnet-020ba853520ed1ac7",
+        "Tags": [
+          { "Key": "function", "Value": "rke2" },
+          { "Key": "funding", "Value": "ndoc" },
+          { "Key": "Name", "Value": "p-up-rke2-8" },
+          { "Key": "task_order", "Value": "5" },
+          { "Key": "type", "Value": "rke2_rancher" }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": ["", [
+              "Content-Type: multipart/mixed; boundary=\"+AWS+CDK+User+Data+Separator==\"\nMIME-Version: 1.0\n\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+              { "Fn::Base64": "#!/bin/bash -xe\naws s3 cp s3://p-up-cdk-01/userdata.sh ./ --no-verify-ssl\nchmod +x ./userdata.sh\n./userdata.sh c21aprke008twzj p-up-rke2-8" },
+              "\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+              { "Fn::Base64": "#!/bin/bash -xe\nreboot now" },
+              "\n--+AWS+CDK+User+Data+Separator==--\n"
+            ]]
+          }
+        }
+      }
+    },
+
+    "rke2Node9": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "BlockDeviceMappings": [
+          { "DeviceName": "/dev/sda1", "Ebs": { "VolumeSize": 1024, "VolumeType": "gp3" } },
+          { "DeviceName": "/dev/sdb", "Ebs": { "VolumeSize": 200, "VolumeType": "gp3" } }
+        ],
+        "IamInstanceProfile": "POSTMANINSTANCEROLE",
+        "ImageId": { "Fn::FindInMap": ["rke2Node9AmiMap", { "Ref": "AWS::Region" }, "ami"] },
+        "InstanceType": "m8i.8xlarge",
+        "KeyName": "postman",
+        "PropagateTagsToVolumeOnCreation": true,
+        "SecurityGroupIds": [{ "Fn::GetAtt": ["rke2k8ssg", "GroupId"] }, "sg-025b1a3df2337621a"],
+        "SubnetId": "subnet-0fa28aec4c22c5ba1",
+        "Tags": [
+          { "Key": "function", "Value": "rke2" },
+          { "Key": "funding", "Value": "ndoc" },
+          { "Key": "Name", "Value": "p-up-rke2-9" },
+          { "Key": "task_order", "Value": "5" },
+          { "Key": "type", "Value": "rke2_rancher" }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": ["", [
+              "Content-Type: multipart/mixed; boundary=\"+AWS+CDK+User+Data+Separator==\"\nMIME-Version: 1.0\n\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+              { "Fn::Base64": "#!/bin/bash -xe\naws s3 cp s3://p-up-cdk-01/userdata.sh ./ --no-verify-ssl\nchmod +x ./userdata.sh\n./userdata.sh c21aprke009twzj p-up-rke2-9" },
+              "\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+              { "Fn::Base64": "#!/bin/bash -xe\nreboot now" },
+              "\n--+AWS+CDK+User+Data+Separator==--\n"
+            ]]
+          }
+        }
+      }
+    },
+
+    "rke2Node10": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "BlockDeviceMappings": [
+          { "DeviceName": "/dev/sda1", "Ebs": { "VolumeSize": 1024, "VolumeType": "gp3" } },
+          { "DeviceName": "/dev/sdb", "Ebs": { "VolumeSize": 200, "VolumeType": "gp3" } }
+        ],
+        "IamInstanceProfile": "POSTMANINSTANCEROLE",
+        "ImageId": { "Fn::FindInMap": ["rke2Node10AmiMap", { "Ref": "AWS::Region" }, "ami"] },
+        "InstanceType": "m8i.8xlarge",
+        "KeyName": "postman",
+        "PropagateTagsToVolumeOnCreation": true,
+        "SecurityGroupIds": [{ "Fn::GetAtt": ["rke2k8ssg", "GroupId"] }, "sg-025b1a3df2337621a"],
+        "SubnetId": "subnet-020ba853520ed1ac7",
+        "Tags": [
+          { "Key": "function", "Value": "rke2" },
+          { "Key": "funding", "Value": "ndoc" },
+          { "Key": "Name", "Value": "p-up-rke2-10" },
+          { "Key": "task_order", "Value": "5" },
+          { "Key": "type", "Value": "rke2_rancher" }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": ["", [
+              "Content-Type: multipart/mixed; boundary=\"+AWS+CDK+User+Data+Separator==\"\nMIME-Version: 1.0\n\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+              { "Fn::Base64": "#!/bin/bash -xe\naws s3 cp s3://p-up-cdk-01/userdata.sh ./ --no-verify-ssl\nchmod +x ./userdata.sh\n./userdata.sh c21aprke010twzj p-up-rke2-10" },
+              "\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+              { "Fn::Base64": "#!/bin/bash -xe\nreboot now" },
+              "\n--+AWS+CDK+User+Data+Separator==--\n"
+            ]]
+          }
+        }
+      }
+    },
+
+    "rke2Node11": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "BlockDeviceMappings": [
+          { "DeviceName": "/dev/sda1", "Ebs": { "VolumeSize": 1024, "VolumeType": "gp3" } },
+          { "DeviceName": "/dev/sdb", "Ebs": { "VolumeSize": 200, "VolumeType": "gp3" } }
+        ],
+        "IamInstanceProfile": "POSTMANINSTANCEROLE",
+        "ImageId": { "Fn::FindInMap": ["rke2Node11AmiMap", { "Ref": "AWS::Region" }, "ami"] },
+        "InstanceType": "m8i.8xlarge",
+        "KeyName": "postman",
+        "PropagateTagsToVolumeOnCreation": true,
+        "SecurityGroupIds": [{ "Fn::GetAtt": ["rke2k8ssg", "GroupId"] }, "sg-025b1a3df2337621a"],
+        "SubnetId": "subnet-0fa28aec4c22c5ba1",
+        "Tags": [
+          { "Key": "function", "Value": "rke2" },
+          { "Key": "funding", "Value": "ndoc" },
+          { "Key": "Name", "Value": "p-up-rke2-11" },
+          { "Key": "task_order", "Value": "5" },
+          { "Key": "type", "Value": "rke2_rancher" }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": ["", [
+              "Content-Type: multipart/mixed; boundary=\"+AWS+CDK+User+Data+Separator==\"\nMIME-Version: 1.0\n\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+              { "Fn::Base64": "#!/bin/bash -xe\naws s3 cp s3://p-up-cdk-01/userdata.sh ./ --no-verify-ssl\nchmod +x ./userdata.sh\n./userdata.sh c21aprke011twzj p-up-rke2-11" },
+              "\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+              { "Fn::Base64": "#!/bin/bash -xe\nreboot now" },
+              "\n--+AWS+CDK+User+Data+Separator==--\n"
+            ]]
+          }
+        }
+      }
+    },
+
+    "cpNode0": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "BlockDeviceMappings": [
+          { "DeviceName": "/dev/sda1", "Ebs": { "VolumeSize": 1024, "VolumeType": "gp3" } },
+          { "DeviceName": "/dev/sdb", "Ebs": { "VolumeSize": 200, "VolumeType": "gp3" } }
+        ],
+        "IamInstanceProfile": "POSTMANINSTANCEROLE",
+        "ImageId": { "Fn::FindInMap": ["cpNode0AmiMap", { "Ref": "AWS::Region" }, "ami"] },
+        "InstanceType": "c7i.2xlarge",
+        "KeyName": "postman",
+        "PropagateTagsToVolumeOnCreation": true,
+        "SecurityGroupIds": [{ "Fn::GetAtt": ["rke2k8ssg", "GroupId"] }, "sg-025b1a3df2337621a"],
+        "SubnetId": "subnet-0fa28aec4c22c5ba1",
+        "Tags": [
+          { "Key": "function", "Value": "rke2" },
+          { "Key": "funding", "Value": "ndoc" },
+          { "Key": "Name", "Value": "p-up-cp-0" },
+          { "Key": "task_order", "Value": "5" },
+          { "Key": "type", "Value": "rke2_rancher" }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": ["", [
+              "Content-Type: multipart/mixed; boundary=\"+AWS+CDK+User+Data+Separator==\"\nMIME-Version: 1.0\n\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+              { "Fn::Base64": "#!/bin/bash -xe\naws s3 cp s3://p-up-cdk-01/userdata.sh ./ --no-verify-ssl\nchmod +x ./userdata.sh\n./userdata.sh c21apxcp000twzj p-up-cp-0" },
+              "\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+              { "Fn::Base64": "#!/bin/bash -xe\nreboot now" },
+              "\n--+AWS+CDK+User+Data+Separator==--\n"
+            ]]
+          }
+        }
+      }
+    },
+
+    "cpNode1": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "BlockDeviceMappings": [
+          { "DeviceName": "/dev/sda1", "Ebs": { "VolumeSize": 1024, "VolumeType": "gp3" } },
+          { "DeviceName": "/dev/sdb", "Ebs": { "VolumeSize": 200, "VolumeType": "gp3" } }
+        ],
+        "IamInstanceProfile": "POSTMANINSTANCEROLE",
+        "ImageId": { "Fn::FindInMap": ["cpNode1AmiMap", { "Ref": "AWS::Region" }, "ami"] },
+        "InstanceType": "c7i.2xlarge",
+        "KeyName": "postman",
+        "PropagateTagsToVolumeOnCreation": true,
+        "SecurityGroupIds": [{ "Fn::GetAtt": ["rke2k8ssg", "GroupId"] }, "sg-025b1a3df2337621a"],
+        "SubnetId": "subnet-020ba853520ed1ac7",
+        "Tags": [
+          { "Key": "function", "Value": "rke2" },
+          { "Key": "funding", "Value": "ndoc" },
+          { "Key": "Name", "Value": "p-up-cp-1" },
+          { "Key": "task_order", "Value": "5" },
+          { "Key": "type", "Value": "rke2_rancher" }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": ["", [
+              "Content-Type: multipart/mixed; boundary=\"+AWS+CDK+User+Data+Separator==\"\nMIME-Version: 1.0\n\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+              { "Fn::Base64": "#!/bin/bash -xe\naws s3 cp s3://p-up-cdk-01/userdata.sh ./ --no-verify-ssl\nchmod +x ./userdata.sh\n./userdata.sh c21apxcp001twzj p-up-cp-1" },
+              "\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+              { "Fn::Base64": "#!/bin/bash -xe\nreboot now" },
+              "\n--+AWS+CDK+User+Data+Separator==--\n"
+            ]]
+          }
+        }
+      }
+    },
+
+    "cpNode2": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "BlockDeviceMappings": [
+          { "DeviceName": "/dev/sda1", "Ebs": { "VolumeSize": 1024, "VolumeType": "gp3" } },
+          { "DeviceName": "/dev/sdb", "Ebs": { "VolumeSize": 200, "VolumeType": "gp3" } }
+        ],
+        "IamInstanceProfile": "POSTMANINSTANCEROLE",
+        "ImageId": { "Fn::FindInMap": ["cpNode2AmiMap", { "Ref": "AWS::Region" }, "ami"] },
+        "InstanceType": "c7i.2xlarge",
+        "KeyName": "postman",
+        "PropagateTagsToVolumeOnCreation": true,
+        "SecurityGroupIds": [{ "Fn::GetAtt": ["rke2k8ssg", "GroupId"] }, "sg-025b1a3df2337621a"],
+        "SubnetId": "subnet-0fa28aec4c22c5ba1",
+        "Tags": [
+          { "Key": "function", "Value": "rke2" },
+          { "Key": "funding", "Value": "ndoc" },
+          { "Key": "Name", "Value": "p-up-cp-2" },
+          { "Key": "task_order", "Value": "5" },
+          { "Key": "type", "Value": "rke2_rancher" }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": ["", [
+              "Content-Type: multipart/mixed; boundary=\"+AWS+CDK+User+Data+Separator==\"\nMIME-Version: 1.0\n\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+              { "Fn::Base64": "#!/bin/bash -xe\naws s3 cp s3://p-up-cdk-01/userdata.sh ./ --no-verify-ssl\nchmod +x ./userdata.sh\n./userdata.sh c21apxcp002twzj p-up-cp-2" },
+              "\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+              { "Fn::Base64": "#!/bin/bash -xe\nreboot now" },
+              "\n--+AWS+CDK+User+Data+Separator==--\n"
+            ]]
+          }
+        }
+      }
+    },
+
+    "esNode0": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "BlockDeviceMappings": [
+          { "DeviceName": "/dev/sda1", "Ebs": { "VolumeSize": 1024, "VolumeType": "gp3" } },
+          { "DeviceName": "/dev/sdb", "Ebs": { "VolumeSize": 200, "VolumeType": "gp3" } }
+        ],
+        "IamInstanceProfile": "POSTMANINSTANCEROLE",
+        "ImageId": { "Fn::FindInMap": ["esNode0AmiMap", { "Ref": "AWS::Region" }, "ami"] },
+        "InstanceType": "i3en.2xlarge",
+        "KeyName": "postman",
+        "PropagateTagsToVolumeOnCreation": true,
+        "SecurityGroupIds": [{ "Fn::GetAtt": ["rke2k8ssg", "GroupId"] }, "sg-025b1a3df2337621a"],
+        "SubnetId": "subnet-020ba853520ed1ac7",
+        "Tags": [
+          { "Key": "function", "Value": "rke2" },
+          { "Key": "funding", "Value": "ndoc" },
+          { "Key": "Name", "Value": "p-up-es-0" },
+          { "Key": "task_order", "Value": "5" },
+          { "Key": "type", "Value": "rke2_rancher" }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": ["", [
+              "Content-Type: multipart/mixed; boundary=\"+AWS+CDK+User+Data+Separator==\"\nMIME-Version: 1.0\n\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+              { "Fn::Base64": "#!/bin/bash -xe\naws s3 cp s3://p-up-cdk-01/userdata.sh ./ --no-verify-ssl\nchmod +x ./userdata.sh\n./userdata.sh c21apxes000twzj p-up-es-0" },
+              "\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+              { "Fn::Base64": "#!/bin/bash -xe\nreboot now" },
+              "\n--+AWS+CDK+User+Data+Separator==--\n"
+            ]]
+          }
+        }
+      }
+    },
+
+    "esNode1": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "BlockDeviceMappings": [
+          { "DeviceName": "/dev/sda1", "Ebs": { "VolumeSize": 1024, "VolumeType": "gp3" } },
+          { "DeviceName": "/dev/sdb", "Ebs": { "VolumeSize": 200, "VolumeType": "gp3" } }
+        ],
+        "IamInstanceProfile": "POSTMANINSTANCEROLE",
+        "ImageId": { "Fn::FindInMap": ["esNode1AmiMap", { "Ref": "AWS::Region" }, "ami"] },
+        "InstanceType": "i3en.2xlarge",
+        "KeyName": "postman",
+        "PropagateTagsToVolumeOnCreation": true,
+        "SecurityGroupIds": [{ "Fn::GetAtt": ["rke2k8ssg", "GroupId"] }, "sg-025b1a3df2337621a"],
+        "SubnetId": "subnet-0fa28aec4c22c5ba1",
+        "Tags": [
+          { "Key": "function", "Value": "rke2" },
+          { "Key": "funding", "Value": "ndoc" },
+          { "Key": "Name", "Value": "p-up-es-1" },
+          { "Key": "task_order", "Value": "5" },
+          { "Key": "type", "Value": "rke2_rancher" }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": ["", [
+              "Content-Type: multipart/mixed; boundary=\"+AWS+CDK+User+Data+Separator==\"\nMIME-Version: 1.0\n\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+              { "Fn::Base64": "#!/bin/bash -xe\naws s3 cp s3://p-up-cdk-01/userdata.sh ./ --no-verify-ssl\nchmod +x ./userdata.sh\n./userdata.sh c21apxes001twzj p-up-es-1" },
+              "\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+              { "Fn::Base64": "#!/bin/bash -xe\nreboot now" },
+              "\n--+AWS+CDK+User+Data+Separator==--\n"
+            ]]
+          }
+        }
+      }
+    },
+
+    "esNode2": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "BlockDeviceMappings": [
+          { "DeviceName": "/dev/sda1", "Ebs": { "VolumeSize": 1024, "VolumeType": "gp3" } },
+          { "DeviceName": "/dev/sdb", "Ebs": { "VolumeSize": 200, "VolumeType": "gp3" } }
+        ],
+        "IamInstanceProfile": "POSTMANINSTANCEROLE",
+        "ImageId": { "Fn::FindInMap": ["esNode2AmiMap", { "Ref": "AWS::Region" }, "ami"] },
+        "InstanceType": "i3en.2xlarge",
+        "KeyName": "postman",
+        "PropagateTagsToVolumeOnCreation": true,
+        "SecurityGroupIds": [{ "Fn::GetAtt": ["rke2k8ssg", "GroupId"] }, "sg-025b1a3df2337621a"],
+        "SubnetId": "subnet-0fa28aec4c22c5ba1",
+        "Tags": [
+          { "Key": "function", "Value": "rke2" },
+          { "Key": "funding", "Value": "ndoc" },
+          { "Key": "Name", "Value": "p-up-es-2" },
+          { "Key": "task_order", "Value": "5" },
+          { "Key": "type", "Value": "rke2_rancher" }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": ["", [
+              "Content-Type: multipart/mixed; boundary=\"+AWS+CDK+User+Data+Separator==\"\nMIME-Version: 1.0\n\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+              { "Fn::Base64": "#!/bin/bash -xe\naws s3 cp s3://p-up-cdk-01/userdata.sh ./ --no-verify-ssl\nchmod +x ./userdata.sh\n./userdata.sh c21apxes002twzj p-up-es-2" },
+              "\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+              { "Fn::Base64": "#!/bin/bash -xe\nreboot now" },
+              "\n--+AWS+CDK+User+Data+Separator==--\n"
+            ]]
+          }
+        }
+      }
+    },
+
+    "esNode3": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "BlockDeviceMappings": [
+          { "DeviceName": "/dev/sda1", "Ebs": { "VolumeSize": 1024, "VolumeType": "gp3" } },
+          { "DeviceName": "/dev/sdb", "Ebs": { "VolumeSize": 200, "VolumeType": "gp3" } }
+        ],
+        "IamInstanceProfile": "POSTMANINSTANCEROLE",
+        "ImageId": { "Fn::FindInMap": ["esNode3AmiMap", { "Ref": "AWS::Region" }, "ami"] },
+        "InstanceType": "i3en.2xlarge",
+        "KeyName": "postman",
+        "PropagateTagsToVolumeOnCreation": true,
+        "SecurityGroupIds": [{ "Fn::GetAtt": ["rke2k8ssg", "GroupId"] }, "sg-025b1a3df2337621a"],
+        "SubnetId": "subnet-020ba853520ed1ac7",
+        "Tags": [
+          { "Key": "function", "Value": "rke2" },
+          { "Key": "funding", "Value": "ndoc" },
+          { "Key": "Name", "Value": "p-up-es-3" },
+          { "Key": "task_order", "Value": "5" },
+          { "Key": "type", "Value": "rke2_rancher" }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": ["", [
+              "Content-Type: multipart/mixed; boundary=\"+AWS+CDK+User+Data+Separator==\"\nMIME-Version: 1.0\n\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+              { "Fn::Base64": "#!/bin/bash -xe\naws s3 cp s3://p-up-cdk-01/userdata.sh ./ --no-verify-ssl\nchmod +x ./userdata.sh\n./userdata.sh c21apxes003twzj p-up-es-3" },
+              "\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+              { "Fn::Base64": "#!/bin/bash -xe\nreboot now" },
+              "\n--+AWS+CDK+User+Data+Separator==--\n"
+            ]]
+          }
+        }
+      }
+    },
+
+    "rancherNode0": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "BlockDeviceMappings": [
+          { "DeviceName": "/dev/sda1", "Ebs": { "VolumeSize": 1024, "VolumeType": "gp3" } },
+          { "DeviceName": "/dev/sdb", "Ebs": { "VolumeSize": 200, "VolumeType": "gp3" } }
+        ],
+        "IamInstanceProfile": "POSTMANINSTANCEROLE",
+        "ImageId": { "Fn::FindInMap": ["rancherNode0AmiMap", { "Ref": "AWS::Region" }, "ami"] },
+        "InstanceType": "c7i.2xlarge",
+        "KeyName": "postman",
+        "PropagateTagsToVolumeOnCreation": true,
+        "SecurityGroupIds": [{ "Fn::GetAtt": ["rke2k8ssg", "GroupId"] }, "sg-025b1a3df2337621a"],
+        "SubnetId": "subnet-0fa28aec4c22c5ba1",
+        "Tags": [
+          { "Key": "function", "Value": "rke2" },
+          { "Key": "funding", "Value": "ndoc" },
+          { "Key": "Name", "Value": "p-up-rancher-0" },
+          { "Key": "task_order", "Value": "5" },
+          { "Key": "type", "Value": "rke2_rancher" }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": ["", [
+              "Content-Type: multipart/mixed; boundary=\"+AWS+CDK+User+Data+Separator==\"\nMIME-Version: 1.0\n\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+              { "Fn::Base64": "#!/bin/bash -xe\naws s3 cp s3://p-up-cdk-01/userdata.sh ./ --no-verify-ssl\nchmod +x ./userdata.sh\n./userdata.sh c21apran000twzj p-up-rancher-0" },
+              "\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+              { "Fn::Base64": "#!/bin/bash -xe\nreboot now" },
+              "\n--+AWS+CDK+User+Data+Separator==--\n"
+            ]]
+          }
+        }
+      }
+    },
+
+    "rancherNode1": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "BlockDeviceMappings": [
+          { "DeviceName": "/dev/sda1", "Ebs": { "VolumeSize": 1024, "VolumeType": "gp3" } },
+          { "DeviceName": "/dev/sdb", "Ebs": { "VolumeSize": 200, "VolumeType": "gp3" } }
+        ],
+        "IamInstanceProfile": "POSTMANINSTANCEROLE",
+        "ImageId": { "Fn::FindInMap": ["rancherNode1AmiMap", { "Ref": "AWS::Region" }, "ami"] },
+        "InstanceType": "c7i.2xlarge",
+        "KeyName": "postman",
+        "PropagateTagsToVolumeOnCreation": true,
+        "SecurityGroupIds": [{ "Fn::GetAtt": ["rke2k8ssg", "GroupId"] }, "sg-025b1a3df2337621a"],
+        "SubnetId": "subnet-0fa28aec4c22c5ba1",
+        "Tags": [
+          { "Key": "function", "Value": "rke2" },
+          { "Key": "funding", "Value": "ndoc" },
+          { "Key": "Name", "Value": "p-up-rancher-1" },
+          { "Key": "task_order", "Value": "5" },
+          { "Key": "type", "Value": "rke2_rancher" }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": ["", [
+              "Content-Type: multipart/mixed; boundary=\"+AWS+CDK+User+Data+Separator==\"\nMIME-Version: 1.0\n\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+              { "Fn::Base64": "#!/bin/bash -xe\naws s3 cp s3://p-up-cdk-01/userdata.sh ./ --no-verify-ssl\nchmod +x ./userdata.sh\n./userdata.sh c21apran001twzj p-up-rancher-1" },
+              "\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+              { "Fn::Base64": "#!/bin/bash -xe\nreboot now" },
+              "\n--+AWS+CDK+User+Data+Separator==--\n"
+            ]]
+          }
+        }
+      }
+    },
+
+    "rancherNode2": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "BlockDeviceMappings": [
+          { "DeviceName": "/dev/sda1", "Ebs": { "VolumeSize": 1024, "VolumeType": "gp3" } },
+          { "DeviceName": "/dev/sdb", "Ebs": { "VolumeSize": 200, "VolumeType": "gp3" } }
+        ],
+        "IamInstanceProfile": "POSTMANINSTANCEROLE",
+        "ImageId": { "Fn::FindInMap": ["rancherNode2AmiMap", { "Ref": "AWS::Region" }, "ami"] },
+        "InstanceType": "c7i.2xlarge",
+        "KeyName": "postman",
+        "PropagateTagsToVolumeOnCreation": true,
+        "SecurityGroupIds": [{ "Fn::GetAtt": ["rke2k8ssg", "GroupId"] }, "sg-025b1a3df2337621a"],
+        "SubnetId": "subnet-020ba853520ed1ac7",
+        "Tags": [
+          { "Key": "function", "Value": "rke2" },
+          { "Key": "funding", "Value": "ndoc" },
+          { "Key": "Name", "Value": "p-up-rancher-2" },
+          { "Key": "task_order", "Value": "5" },
+          { "Key": "type", "Value": "rke2_rancher" }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": ["", [
+              "Content-Type: multipart/mixed; boundary=\"+AWS+CDK+User+Data+Separator==\"\nMIME-Version: 1.0\n\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+              { "Fn::Base64": "#!/bin/bash -xe\naws s3 cp s3://p-up-cdk-01/userdata.sh ./ --no-verify-ssl\nchmod +x ./userdata.sh\n./userdata.sh c21apran002twzj p-up-rancher-2" },
+              "\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+              { "Fn::Base64": "#!/bin/bash -xe\nreboot now" },
+              "\n--+AWS+CDK+User+Data+Separator==--\n"
+            ]]
+          }
+        }
+      }
+    }
+  },
+
+  "Mappings": {
+    "rke2Node0AmiMap": { "us-gov-west-1": { "ami": "ami-01c911db332a822e6" } },
+    "rke2Node1AmiMap": { "us-gov-west-1": { "ami": "ami-01c911db332a822e6" } },
+    "rke2Node2AmiMap": { "us-gov-west-1": { "ami": "ami-01c911db332a822e6" } },
+    "rke2Node3AmiMap": { "us-gov-west-1": { "ami": "ami-01c911db332a822e6" } },
+    "rke2Node4AmiMap": { "us-gov-west-1": { "ami": "ami-01c911db332a822e6" } },
+    "rke2Node5AmiMap": { "us-gov-west-1": { "ami": "ami-01c911db332a822e6" } },
+    "rke2Node6AmiMap": { "us-gov-west-1": { "ami": "ami-01c911db332a822e6" } },
+    "rke2Node7AmiMap": { "us-gov-west-1": { "ami": "ami-01c911db332a822e6" } },
+    "rke2Node8AmiMap": { "us-gov-west-1": { "ami": "ami-01c911db332a822e6" } },
+    "rke2Node9AmiMap": { "us-gov-west-1": { "ami": "ami-01c911db332a822e6" } },
+    "rke2Node10AmiMap": { "us-gov-west-1": { "ami": "ami-01c911db332a822e6" } },
+    "rke2Node11AmiMap": { "us-gov-west-1": { "ami": "ami-01c911db332a822e6" } },
+    "cpNode0AmiMap": { "us-gov-west-1": { "ami": "ami-01c911db332a822e6" } },
+    "cpNode1AmiMap": { "us-gov-west-1": { "ami": "ami-01c911db332a822e6" } },
+    "cpNode2AmiMap": { "us-gov-west-1": { "ami": "ami-01c911db332a822e6" } },
+    "esNode0AmiMap": { "us-gov-west-1": { "ami": "ami-01c911db332a822e6" } },
+    "esNode1AmiMap": { "us-gov-west-1": { "ami": "ami-01c911db332a822e6" } },
+    "esNode2AmiMap": { "us-gov-west-1": { "ami": "ami-01c911db332a822e6" } },
+    "esNode3AmiMap": { "us-gov-west-1": { "ami": "ami-01c911db332a822e6" } },
+    "rancherNode0AmiMap": { "us-gov-west-1": { "ami": "ami-01c911db332a822e6" } },
+    "rancherNode1AmiMap": { "us-gov-west-1": { "ami": "ami-01c911db332a822e6" } },
+    "rancherNode2AmiMap": { "us-gov-west-1": { "ami": "ami-01c911db332a822e6" } }
+  },
+
+  "Outputs": {
+    "SecurityGroupId": {
+      "Description": "Kubernetes cluster security group ID",
+      "Value": { "Ref": "rke2k8ssg" }
+    },
+    "EfsFileSystemId": {
+      "Description": "EFS File System ID in use (newly created or existing)",
+      "Value": {
+        "Fn::If": [
+          "CreateNewEfs",
+          { "Ref": "EfsFileSystem" },
+          { "Ref": "ExistingEfsFileSystemId" }
+        ]
+      }
+    },
+    "EfsMountCommand": {
+      "Description": "Command to mount EFS on any cluster node",
+      "Value": {
+        "Fn::Sub": [
+          "mount -t efs -o tls ${FsId}:/ /mnt/efs",
+          {
+            "FsId": {
+              "Fn::If": [
+                "CreateNewEfs",
+                { "Ref": "EfsFileSystem" },
+                { "Ref": "ExistingEfsFileSystemId" }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  }
+}
