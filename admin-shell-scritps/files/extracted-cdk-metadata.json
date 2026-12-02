@@ -1,0 +1,562 @@
+{
+  "ResourceMetadata": {
+    "sunetprodinfrarke2albsunetprodinfrarke2albalbsg113F6688": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2alb/sunetprod-infrarke2alb-alb-sg/Resource"
+    },
+    "sunetprodinfrarke2albsunetprodinfrarke2albalb2004C9FE": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2alb/sunetprod-infrarke2alb-alb/Resource"
+    },
+    "sunetprodinfrarke2albsunetprodinfrarke2albalbsunetprodinfrarke2alblistenerBE2F8302": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2alb/sunetprod-infrarke2alb-alb/sunetprod-infrarke2alb-listener/Resource"
+    },
+    "sunetprodinfrarke2albsunetprodinfrarke2albalbRedirect80To443FD2899D4": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2alb/sunetprod-infrarke2alb-alb/Redirect80To443/Resource"
+    },
+    "sunetprodinfrarke2albsunetprodinfrarke2albtgInstanceGroup7E48CD3F": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2alb/sunetprod-infrarke2alb-tg-InstanceGroup/Resource"
+    },
+    "sunetprodinfrarke2albsunetprodinfrarke2albranchertgInstanceGroupA019D86A": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2alb/sunetprod-infrarke2alb-ranchertg-InstanceGroup/Resource"
+    },
+    "sunetprodinfrarke2albsunetprodinfrarke2httpRuleRule38CB61BE": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2alb/sunetprod-infrarke2-httpRule-Rule/Resource"
+    },
+    "sunetprodinfrarke2s3bsunetprodinfrarke2s3bs3EF7C4AC5": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2s3b/sunetprod-infrarke2s3bs3/Resource"
+    },
+    "sunetprodinfrarke2s3bsunetprodinfrarke2s3bs3PolicyDAE8A773": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2s3b/sunetprod-infrarke2s3bs3/Policy/Resource"
+    },
+    "sunetprodinfrarke2k8ssgE2CF2403": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2k8s-sg/Resource"
+    },
+    "sunetprodinfrarke2k8ssgfromSuNetProdStacksunetprodinfrarke2sunetprodinfrarke2k8ssg9EB14043ALLTRAFFIC177E46D1": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2k8s-sg/from SuNetProdStacksunetprodinfrarke2sunetprodinfrarke2k8ssg9EB14043:ALL TRAFFIC"
+    },
+    "sunetprodinfrarke2efspipelineEfsSecurityGroup3F8C4559": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2efs_pipeline/EfsSecurityGroup/Resource"
+    },
+    "sunetprodinfrarke2efspipelinesunetprodinfrarke2efspipelinefs9926F1D6": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2efs_pipeline/sunetprod-infrarke2efs_pipeline-fs/Resource"
+    },
+    "sunetprodinfrarke2efspipelinesunetprodinfrarke2efspipelinefsEfsMountTargetPrivateSubnet15FF269E6": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2efs_pipeline/sunetprod-infrarke2efs_pipeline-fs/EfsMountTarget-PrivateSubnet1"
+    },
+    "sunetprodinfrarke2efspipelinesunetprodinfrarke2efspipelinefsEfsMountTargetPrivateSubnet2B6FC7F44": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2efs_pipeline/sunetprod-infrarke2efs_pipeline-fs/EfsMountTarget-PrivateSubnet2"
+    },
+    "sunetprodinfrarke2efsutilityEfsSecurityGroupB621E334": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2efs_utility/EfsSecurityGroup/Resource"
+    },
+    "sunetprodinfrarke2efsutilitysunetprodinfrarke2efsutilityfs0BD13B68": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2efs_utility/sunetprod-infrarke2efs_utility-fs/Resource"
+    },
+    "sunetprodinfrarke2efsutilitysunetprodinfrarke2efsutilityfsEfsMountTargetPrivateSubnet1BDBD80BC": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2efs_utility/sunetprod-infrarke2efs_utility-fs/EfsMountTarget-PrivateSubnet1"
+    },
+    "sunetprodinfrarke2efsutilitysunetprodinfrarke2efsutilityfsEfsMountTargetPrivateSubnet2B40382E3": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2efs_utility/sunetprod-infrarke2efs_utility-fs/EfsMountTarget-PrivateSubnet2"
+    },
+    "sunetprodinfrarke2nlbsgsunetprodinfrarke2nlbsgnlbEE3F4F31": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2nlb_sg/sunetprod-infrarke2nlb_sgnlb/Resource"
+    },
+    "sunetprodinfrarke2nlbsgsunetprodinfrarke2nlbsgnlbsunetprodinfrarke2listner443listener44322000157": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2nlb_sg/sunetprod-infrarke2nlb_sgnlb/sunetprod-infrarke2listner-443listener-443/Resource"
+    },
+    "sunetprodinfrarke2nlbsgsunetprodinfrarke2nlbsgnlbsunetprodinfrarke2listner9345listener9345D32EDCD5": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2nlb_sg/sunetprod-infrarke2nlb_sgnlb/sunetprod-infrarke2listner-9345listener-9345/Resource"
+    },
+    "sunetprodinfrarke2nlbsgsunetprodinfrarke2nlbsgnlbsunetprodinfrarke2listner4443listener4443B708A693": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2nlb_sg/sunetprod-infrarke2nlb_sgnlb/sunetprod-infrarke2listner-4443listener-4443/Resource"
+    },
+    "sunetprodinfrarke2nlbsgsunetprodinfrarke2nlbsgnlbsunetprodinfrarke2listner49345listener4934558BCB147": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2nlb_sg/sunetprod-infrarke2nlb_sgnlb/sunetprod-infrarke2listner-49345listener-49345/Resource"
+    },
+    "sunetprodinfrarke2nlbsgsunetprodinfrarke2tg9345InstanceGroup76B349ED": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2nlb_sg/sunetprod-infrarke2tg-9345-InstanceGroup/Resource"
+    },
+    "sunetprodinfrarke2nlbsgsunetprodinfrarke2tg6443InstanceGroup7D9824BD": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2nlb_sg/sunetprod-infrarke2tg-6443-InstanceGroup/Resource"
+    },
+    "sunetprodinfrarke2nlbsgsunetprodinfrarke2ranchertg9345InstanceGroup897E1124": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2nlb_sg/sunetprod-infrarke2rancher-tg-9345-InstanceGroup/Resource"
+    },
+    "sunetprodinfrarke2nlbsgsunetprodinfrarke2ranchertg6443InstanceGroupF4F7C405": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2nlb_sg/sunetprod-infrarke2rancher-tg-6443-InstanceGroup/Resource"
+    },
+    "sunetprodinfrarke2svcnlbsunetprodinfrarke2svcnlbnlbD61AFFF2": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2svc_nlb/sunetprod-infrarke2svc_nlbnlb/Resource"
+    },
+    "sunetprodinfrarke2svcnlbsunetprodinfrarke2svcnlbnlbsunetprodinfrarke2listner443listener443A475CA5B": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2svc_nlb/sunetprod-infrarke2svc_nlbnlb/sunetprod-infrarke2listner-443listener-443/Resource"
+    },
+    "sunetprodinfrarke2svcnlbsunetprodinfrarke2tg443InstanceGroupA2D36EAA": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2svc_nlb/sunetprod-infrarke2tg-443-InstanceGroup/Resource"
+    },
+    "sunetprodinfrarke2rke20sunetprodinfrarke2rke20iA2BC660C": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2-rke2-0/sunetprod-infrarke2-rke2-0-i/Resource"
+    },
+    "sunetprodinfrarke2rke21sunetprodinfrarke2rke21i5A8C409B": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2-rke2-1/sunetprod-infrarke2-rke2-1-i/Resource"
+    },
+    "sunetprodinfrarke2rke22sunetprodinfrarke2rke22i2AB3DB41": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2-rke2-2/sunetprod-infrarke2-rke2-2-i/Resource"
+    },
+    "sunetprodinfrarke2rke23sunetprodinfrarke2rke23i56DCCF9A": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2-rke2-3/sunetprod-infrarke2-rke2-3-i/Resource"
+    },
+    "sunetprodinfrarke2rke24sunetprodinfrarke2rke24iFBAE8915": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2-rke2-4/sunetprod-infrarke2-rke2-4-i/Resource"
+    },
+    "sunetprodinfrarke2rke25sunetprodinfrarke2rke25i15D7390D": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2-rke2-5/sunetprod-infrarke2-rke2-5-i/Resource"
+    },
+    "sunetprodinfrarke2rke26sunetprodinfrarke2rke26i52AD1D3A": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2-rke2-6/sunetprod-infrarke2-rke2-6-i/Resource"
+    },
+    "sunetprodinfrarke2rke27sunetprodinfrarke2rke27iA601D031": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2-rke2-7/sunetprod-infrarke2-rke2-7-i/Resource"
+    },
+    "sunetprodinfrarke2rke28sunetprodinfrarke2rke28i75F09EDC": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2-rke2-8/sunetprod-infrarke2-rke2-8-i/Resource"
+    },
+    "sunetprodinfrarke2rke29sunetprodinfrarke2rke29i82AA66BD": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2-rke2-9/sunetprod-infrarke2-rke2-9-i/Resource"
+    },
+    "sunetprodinfrarke2rke210sunetprodinfrarke2rke210i95A749EA": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2-rke2-10/sunetprod-infrarke2-rke2-10-i/Resource"
+    },
+    "sunetprodinfrarke2rke211sunetprodinfrarke2rke211i7AB3072A": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2-rke2-11/sunetprod-infrarke2-rke2-11-i/Resource"
+    },
+    "sunetprodinfrarke2cp0sunetprodinfrarke2cp0i7ACE2968": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2-cp-0/sunetprod-infrarke2-cp-0-i/Resource"
+    },
+    "sunetprodinfrarke2cp1sunetprodinfrarke2cp1i1A79DED0": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2-cp-1/sunetprod-infrarke2-cp-1-i/Resource"
+    },
+    "sunetprodinfrarke2cp2sunetprodinfrarke2cp2i1D416662": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2-cp-2/sunetprod-infrarke2-cp-2-i/Resource"
+    },
+    "sunetprodinfrarke2es0sunetprodinfrarke2es0i02197C63": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2-es-0/sunetprod-infrarke2-es-0-i/Resource"
+    },
+    "sunetprodinfrarke2es1sunetprodinfrarke2es1i8DD126AC": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2-es-1/sunetprod-infrarke2-es-1-i/Resource"
+    },
+    "sunetprodinfrarke2es2sunetprodinfrarke2es2i86F37ABB": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2-es-2/sunetprod-infrarke2-es-2-i/Resource"
+    },
+    "sunetprodinfrarke2es3sunetprodinfrarke2es3i87E405D8": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2-es-3/sunetprod-infrarke2-es-3-i/Resource"
+    },
+    "sunetprodinfrarke2rancher0sunetprodinfrarke2rancher0i77EB57BF": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2-rancher-0/sunetprod-infrarke2-rancher-0-i/Resource"
+    },
+    "sunetprodinfrarke2rancher1sunetprodinfrarke2rancher1iC0F414F9": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2-rancher-1/sunetprod-infrarke2-rancher-1-i/Resource"
+    },
+    "sunetprodinfrarke2rancher2sunetprodinfrarke2rancher2i2E9A3ED1": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2-rancher-2/sunetprod-infrarke2-rancher-2-i/Resource"
+    },
+    "CDKMetadata": {
+      "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/CDKMetadata/Default"
+    }
+  },
+  "CDKResources": {
+    "CDKMetadata": {
+      "Type": "AWS::CDK::Metadata",
+      "Properties": {
+        "Analytics": "v2:deflate64:H4sIAAAAAAAA/32O3UrEQAyFn2Xvp6PbRcFLV1AWVErrvWSn2Ro7nSkzGUspfXfpn7YgXiXfyclJYhnf3snrHTQ+UnkZaTrLLmNQpUjR2+AUioeLScBBhYxOQOPfO1Sx7DJUwRG3T86GejD9L5xM4dB7cTKewUyxS98L1OCZlLaQn0GDUWSKr1h293WtSQGTNc8W8uM4Qzcsb3jtI89oZs/Sr+Zv4ArknyfX+EdKGjSuk0Z+RW6sKzcfLNpyceZVfC/8QXbHoErkIXLuppJYTar9lSfuBV687B5JY9Z6xmowbOnFBsPTlb4fBahrMkUvkpY/rLk6yH0s9ze7T08UuWCYKpTpVL8BD73VRv8BAAA="
+      },
+      "Metadata": {
+        "aws:cdk:path": "SuNetProdStack/sunetprod-infrarke2/CDKMetadata/Default"
+      },
+      "Condition": "CDKMetadataAvailable"
+    }
+  },
+  "Mappings": {
+    "sunetprodinfrarke2rke20sunetprodinfrarke2rke20iAmiMap3D26BD6C": {
+      "us-gov-west-1": {
+        "ami": "ami-sunetsunetsunetsu"
+      }
+    },
+    "sunetprodinfrarke2rke21sunetprodinfrarke2rke21iAmiMap2B1F2BD8": {
+      "us-gov-west-1": {
+        "ami": "ami-sunetsunetsunetsu"
+      }
+    },
+    "sunetprodinfrarke2rke22sunetprodinfrarke2rke22iAmiMapB591884A": {
+      "us-gov-west-1": {
+        "ami": "ami-sunetsunetsunetsu"
+      }
+    },
+    "sunetprodinfrarke2rke23sunetprodinfrarke2rke23iAmiMapD8B32E43": {
+      "us-gov-west-1": {
+        "ami": "ami-sunetsunetsunetsu"
+      }
+    },
+    "sunetprodinfrarke2rke24sunetprodinfrarke2rke24iAmiMap24AE30BE": {
+      "us-gov-west-1": {
+        "ami": "ami-sunetsunetsunetsu"
+      }
+    },
+    "sunetprodinfrarke2rke25sunetprodinfrarke2rke25iAmiMapD2F23DAC": {
+      "us-gov-west-1": {
+        "ami": "ami-sunetsunetsunetsu"
+      }
+    },
+    "sunetprodinfrarke2rke26sunetprodinfrarke2rke26iAmiMap637F28E2": {
+      "us-gov-west-1": {
+        "ami": "ami-sunetsunetsunetsu"
+      }
+    },
+    "sunetprodinfrarke2rke27sunetprodinfrarke2rke27iAmiMapA46031D4": {
+      "us-gov-west-1": {
+        "ami": "ami-sunetsunetsunetsu"
+      }
+    },
+    "sunetprodinfrarke2rke28sunetprodinfrarke2rke28iAmiMapF0554A40": {
+      "us-gov-west-1": {
+        "ami": "ami-sunetsunetsunetsu"
+      }
+    },
+    "sunetprodinfrarke2rke29sunetprodinfrarke2rke29iAmiMapB5395D1C": {
+      "us-gov-west-1": {
+        "ami": "ami-sunetsunetsunetsu"
+      }
+    },
+    "sunetprodinfrarke2rke210sunetprodinfrarke2rke210iAmiMap86382331": {
+      "us-gov-west-1": {
+        "ami": "ami-sunetsunetsunetsu"
+      }
+    },
+    "sunetprodinfrarke2rke211sunetprodinfrarke2rke211iAmiMap0291990B": {
+      "us-gov-west-1": {
+        "ami": "ami-sunetsunetsunetsu"
+      }
+    },
+    "sunetprodinfrarke2cp0sunetprodinfrarke2cp0iAmiMap9E1AB035": {
+      "us-gov-west-1": {
+        "ami": "ami-sunetsunetsunetsu"
+      }
+    },
+    "sunetprodinfrarke2cp1sunetprodinfrarke2cp1iAmiMapAC059757": {
+      "us-gov-west-1": {
+        "ami": "ami-sunetsunetsunetsu"
+      }
+    },
+    "sunetprodinfrarke2cp2sunetprodinfrarke2cp2iAmiMapBAEFBFF8": {
+      "us-gov-west-1": {
+        "ami": "ami-sunetsunetsunetsu"
+      }
+    },
+    "sunetprodinfrarke2es0sunetprodinfrarke2es0iAmiMap4068BF62": {
+      "us-gov-west-1": {
+        "ami": "ami-sunetsunetsunetsu"
+      }
+    },
+    "sunetprodinfrarke2es1sunetprodinfrarke2es1iAmiMap4932101E": {
+      "us-gov-west-1": {
+        "ami": "ami-sunetsunetsunetsu"
+      }
+    },
+    "sunetprodinfrarke2es2sunetprodinfrarke2es2iAmiMap277562C2": {
+      "us-gov-west-1": {
+        "ami": "ami-sunetsunetsunetsu"
+      }
+    },
+    "sunetprodinfrarke2es3sunetprodinfrarke2es3iAmiMap7EB751DD": {
+      "us-gov-west-1": {
+        "ami": "ami-sunetsunetsunetsu"
+      }
+    },
+    "sunetprodinfrarke2rancher0sunetprodinfrarke2rancher0iAmiMap85820D3F": {
+      "us-gov-west-1": {
+        "ami": "ami-sunetsunetsunetsu"
+      }
+    },
+    "sunetprodinfrarke2rancher1sunetprodinfrarke2rancher1iAmiMapD668F492": {
+      "us-gov-west-1": {
+        "ami": "ami-sunetsunetsunetsu"
+      }
+    },
+    "sunetprodinfrarke2rancher2sunetprodinfrarke2rancher2iAmiMapE69CF964": {
+      "us-gov-west-1": {
+        "ami": "ami-sunetsunetsunetsu"
+      }
+    }
+  },
+  "Conditions": {
+    "CDKMetadataAvailable": {
+      "Fn::Or": [
+        {
+          "Fn::Or": [
+            {
+              "Fn::Equals": [
+                {
+                  "Ref": "AWS::Region"
+                },
+                "af-south-1"
+              ]
+            },
+            {
+              "Fn::Equals": [
+                {
+                  "Ref": "AWS::Region"
+                },
+                "ap-east-1"
+              ]
+            },
+            {
+              "Fn::Equals": [
+                {
+                  "Ref": "AWS::Region"
+                },
+                "ap-northeast-1"
+              ]
+            },
+            {
+              "Fn::Equals": [
+                {
+                  "Ref": "AWS::Region"
+                },
+                "ap-northeast-2"
+              ]
+            },
+            {
+              "Fn::Equals": [
+                {
+                  "Ref": "AWS::Region"
+                },
+                "ap-northeast-3"
+              ]
+            },
+            {
+              "Fn::Equals": [
+                {
+                  "Ref": "AWS::Region"
+                },
+                "ap-south-1"
+              ]
+            },
+            {
+              "Fn::Equals": [
+                {
+                  "Ref": "AWS::Region"
+                },
+                "ap-south-2"
+              ]
+            },
+            {
+              "Fn::Equals": [
+                {
+                  "Ref": "AWS::Region"
+                },
+                "ap-southeast-1"
+              ]
+            },
+            {
+              "Fn::Equals": [
+                {
+                  "Ref": "AWS::Region"
+                },
+                "ap-southeast-2"
+              ]
+            },
+            {
+              "Fn::Equals": [
+                {
+                  "Ref": "AWS::Region"
+                },
+                "ap-southeast-3"
+              ]
+            }
+          ]
+        },
+        {
+          "Fn::Or": [
+            {
+              "Fn::Equals": [
+                {
+                  "Ref": "AWS::Region"
+                },
+                "ap-southeast-4"
+              ]
+            },
+            {
+              "Fn::Equals": [
+                {
+                  "Ref": "AWS::Region"
+                },
+                "ca-central-1"
+              ]
+            },
+            {
+              "Fn::Equals": [
+                {
+                  "Ref": "AWS::Region"
+                },
+                "ca-west-1"
+              ]
+            },
+            {
+              "Fn::Equals": [
+                {
+                  "Ref": "AWS::Region"
+                },
+                "cn-north-1"
+              ]
+            },
+            {
+              "Fn::Equals": [
+                {
+                  "Ref": "AWS::Region"
+                },
+                "cn-northwest-1"
+              ]
+            },
+            {
+              "Fn::Equals": [
+                {
+                  "Ref": "AWS::Region"
+                },
+                "eu-central-1"
+              ]
+            },
+            {
+              "Fn::Equals": [
+                {
+                  "Ref": "AWS::Region"
+                },
+                "eu-central-2"
+              ]
+            },
+            {
+              "Fn::Equals": [
+                {
+                  "Ref": "AWS::Region"
+                },
+                "eu-north-1"
+              ]
+            },
+            {
+              "Fn::Equals": [
+                {
+                  "Ref": "AWS::Region"
+                },
+                "eu-south-1"
+              ]
+            },
+            {
+              "Fn::Equals": [
+                {
+                  "Ref": "AWS::Region"
+                },
+                "eu-south-2"
+              ]
+            }
+          ]
+        },
+        {
+          "Fn::Or": [
+            {
+              "Fn::Equals": [
+                {
+                  "Ref": "AWS::Region"
+                },
+                "eu-west-1"
+              ]
+            },
+            {
+              "Fn::Equals": [
+                {
+                  "Ref": "AWS::Region"
+                },
+                "eu-west-2"
+              ]
+            },
+            {
+              "Fn::Equals": [
+                {
+                  "Ref": "AWS::Region"
+                },
+                "eu-west-3"
+              ]
+            },
+            {
+              "Fn::Equals": [
+                {
+                  "Ref": "AWS::Region"
+                },
+                "il-central-1"
+              ]
+            },
+            {
+              "Fn::Equals": [
+                {
+                  "Ref": "AWS::Region"
+                },
+                "me-central-1"
+              ]
+            },
+            {
+              "Fn::Equals": [
+                {
+                  "Ref": "AWS::Region"
+                },
+                "me-south-1"
+              ]
+            },
+            {
+              "Fn::Equals": [
+                {
+                  "Ref": "AWS::Region"
+                },
+                "sa-east-1"
+              ]
+            },
+            {
+              "Fn::Equals": [
+                {
+                  "Ref": "AWS::Region"
+                },
+                "us-east-1"
+              ]
+            },
+            {
+              "Fn::Equals": [
+                {
+                  "Ref": "AWS::Region"
+                },
+                "us-east-2"
+              ]
+            },
+            {
+              "Fn::Equals": [
+                {
+                  "Ref": "AWS::Region"
+                },
+                "us-west-1"
+              ]
+            }
+          ]
+        },
+        {
+          "Fn::Equals": [
+            {
+              "Ref": "AWS::Region"
+            },
+            "us-west-2"
+          ]
+        }
+      ]
+    }
+  },
+  "OriginalParameters": {
+    "SsmParameterValuerke2certarnC96584B6F00A464EAD1953AFF4B05118Parameter": {
+      "Type": "AWS::SSM::Parameter::Value<String>",
+      "Default": "rke2_cert_arn"
+    }
+  }
+}

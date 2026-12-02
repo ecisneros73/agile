@@ -1,0 +1,3769 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Standalone RKE2 and Rancher infrastructure, parameterized for target account deployment",
+  "Parameters": {
+    "VpcId": {
+      "Type": "AWS::EC2::VPC::Id",
+      "Description": "Existing target VPC"
+    },
+    "PrivateSubnet1": {
+      "Type": "AWS::EC2::Subnet::Id",
+      "Description": "Private subnet in first AZ"
+    },
+    "PrivateSubnet2": {
+      "Type": "AWS::EC2::Subnet::Id",
+      "Description": "Private subnet in different AZ"
+    },
+    "ExistingSecurityGroupId": {
+      "Type": "AWS::EC2::SecurityGroup::Id",
+      "Description": "Existing enterprise security group in target VPC"
+    },
+    "VpcCidr": {
+      "Type": "String",
+      "Description": "Approved target VPC IPv4 CIDR"
+    },
+    "AmiId": {
+      "Type": "AWS::EC2::Image::Id",
+      "Description": "Approved target account x86_64 AMI"
+    },
+    "KeyPairName": {
+      "Type": "AWS::EC2::KeyPair::KeyName",
+      "Description": "Existing EC2 key pair"
+    },
+    "InstanceProfileName": {
+      "Type": "String",
+      "Description": "Existing EC2 instance profile name"
+    },
+    "InstanceRoleName": {
+      "Type": "String",
+      "Description": "IAM role name (including path if applicable) used by instance profile"
+    },
+    "CertificateArn": {
+      "Type": "String",
+      "Description": "ACM certificate ARN in target region/account"
+    },
+    "PipelineBucketName": {
+      "Type": "String",
+      "Description": "Unique new pipeline bucket name"
+    },
+    "BootstrapBucketName": {
+      "Type": "String",
+      "Description": "Existing bucket containing approved bootstrap script"
+    },
+    "BootstrapObjectKey": {
+      "Type": "String",
+      "Description": "Bootstrap script object key",
+      "Default": "userdata.sh"
+    },
+    "RancherHostname": {
+      "Type": "String",
+      "Description": "Target Rancher DNS name"
+    },
+    "WorkerInstanceType": {
+      "Type": "String",
+      "Description": "Worker instance type",
+      "Default": "m8i.8xlarge"
+    },
+    "ControlPlaneInstanceType": {
+      "Type": "String",
+      "Description": "Control plane and Rancher instance type",
+      "Default": "c7i.2xlarge"
+    },
+    "SearchInstanceType": {
+      "Type": "String",
+      "Description": "Search instance type",
+      "Default": "i3en.2xlarge"
+    },
+    "AlbName": {
+      "Type": "String",
+      "Description": "Unique internal ALB name",
+      "Default": "sunetprod-infrarke2alb-alb"
+    },
+    "NodeSecurityGroupName": {
+      "Type": "String",
+      "Description": "Unique node security group name in VPC",
+      "Default": "Kubernettes Security Group"
+    },
+    "AdminCidr": {
+      "Type": "String",
+      "Description": "Approved SSH source IPv4 CIDR"
+    }
+  },
+  "Resources": {
+    "sunetprodinfrarke2albsunetprodinfrarke2albalbsg113F6688": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Properties": {
+        "GroupDescription": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2alb/sunetprod-infrarke2alb-alb-sg",
+        "SecurityGroupEgress": [
+          {
+            "CidrIp": "0.0.0.0/0",
+            "Description": "Allow all outbound traffic by default",
+            "IpProtocol": "-1"
+          }
+        ],
+        "SecurityGroupIngress": [
+          {
+            "CidrIp": "0.0.0.0/0",
+            "Description": "Allow HTTPS",
+            "FromPort": 443,
+            "IpProtocol": "tcp",
+            "ToPort": 443
+          },
+          {
+            "CidrIp": "0.0.0.0/0",
+            "Description": "Allow from anyone on port 80",
+            "FromPort": 80,
+            "IpProtocol": "tcp",
+            "ToPort": 80
+          }
+        ],
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ],
+        "VpcId": {
+          "Ref": "VpcId"
+        }
+      }
+    },
+    "sunetprodinfrarke2albsunetprodinfrarke2albalb2004C9FE": {
+      "Type": "AWS::ElasticLoadBalancingV2::LoadBalancer",
+      "Properties": {
+        "LoadBalancerAttributes": [
+          {
+            "Key": "deletion_protection.enabled",
+            "Value": "false"
+          }
+        ],
+        "Name": {
+          "Ref": "AlbName"
+        },
+        "Scheme": "internal",
+        "SecurityGroups": [
+          {
+            "Fn::GetAtt": [
+              "sunetprodinfrarke2albsunetprodinfrarke2albalbsg113F6688",
+              "GroupId"
+            ]
+          }
+        ],
+        "Subnets": [
+          {
+            "Ref": "PrivateSubnet1"
+          },
+          {
+            "Ref": "PrivateSubnet2"
+          }
+        ],
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ],
+        "Type": "application"
+      }
+    },
+    "sunetprodinfrarke2albsunetprodinfrarke2albalbsunetprodinfrarke2alblistenerBE2F8302": {
+      "Type": "AWS::ElasticLoadBalancingV2::Listener",
+      "Properties": {
+        "Certificates": [
+          {
+            "CertificateArn": {
+              "Ref": "CertificateArn"
+            }
+          }
+        ],
+        "DefaultActions": [
+          {
+            "TargetGroupArn": {
+              "Ref": "sunetprodinfrarke2albsunetprodinfrarke2albranchertgInstanceGroupA019D86A"
+            },
+            "Type": "forward"
+          }
+        ],
+        "LoadBalancerArn": {
+          "Ref": "sunetprodinfrarke2albsunetprodinfrarke2albalb2004C9FE"
+        },
+        "Port": 443,
+        "Protocol": "HTTPS",
+        "SslPolicy": "ELBSecurityPolicy-TLS13-1-2-FIPS-2023-04",
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ]
+      }
+    },
+    "sunetprodinfrarke2albsunetprodinfrarke2albalbRedirect80To443FD2899D4": {
+      "Type": "AWS::ElasticLoadBalancingV2::Listener",
+      "Properties": {
+        "DefaultActions": [
+          {
+            "RedirectConfig": {
+              "Port": "443",
+              "Protocol": "HTTPS",
+              "StatusCode": "HTTP_301"
+            },
+            "Type": "redirect"
+          }
+        ],
+        "LoadBalancerArn": {
+          "Ref": "sunetprodinfrarke2albsunetprodinfrarke2albalb2004C9FE"
+        },
+        "Port": 80,
+        "Protocol": "HTTP",
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ]
+      }
+    },
+    "sunetprodinfrarke2albsunetprodinfrarke2albtgInstanceGroup7E48CD3F": {
+      "Type": "AWS::ElasticLoadBalancingV2::TargetGroup",
+      "Properties": {
+        "HealthCheckIntervalSeconds": 30,
+        "HealthCheckPath": "/ping",
+        "HealthCheckPort": "traffic-port",
+        "HealthCheckProtocol": "HTTPS",
+        "HealthCheckTimeoutSeconds": 5,
+        "HealthyThresholdCount": 5,
+        "Matcher": {
+          "HttpCode": "200,403,404"
+        },
+        "Port": 443,
+        "Protocol": "HTTPS",
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ],
+        "TargetGroupAttributes": [
+          {
+            "Key": "stickiness.enabled",
+            "Value": "false"
+          }
+        ],
+        "TargetType": "instance",
+        "Targets": [
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2rke20sunetprodinfrarke2rke20iA2BC660C"
+            },
+            "Port": 443
+          },
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2rke21sunetprodinfrarke2rke21i5A8C409B"
+            },
+            "Port": 443
+          },
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2rke22sunetprodinfrarke2rke22i2AB3DB41"
+            },
+            "Port": 443
+          },
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2rke23sunetprodinfrarke2rke23i56DCCF9A"
+            },
+            "Port": 443
+          },
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2rke24sunetprodinfrarke2rke24iFBAE8915"
+            },
+            "Port": 443
+          },
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2rke25sunetprodinfrarke2rke25i15D7390D"
+            },
+            "Port": 443
+          },
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2rke26sunetprodinfrarke2rke26i52AD1D3A"
+            },
+            "Port": 443
+          },
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2rke27sunetprodinfrarke2rke27iA601D031"
+            },
+            "Port": 443
+          },
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2rke28sunetprodinfrarke2rke28i75F09EDC"
+            },
+            "Port": 443
+          },
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2rke29sunetprodinfrarke2rke29i82AA66BD"
+            },
+            "Port": 443
+          },
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2rke210sunetprodinfrarke2rke210i95A749EA"
+            },
+            "Port": 443
+          },
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2rke211sunetprodinfrarke2rke211i7AB3072A"
+            },
+            "Port": 443
+          },
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2es0sunetprodinfrarke2es0i02197C63"
+            },
+            "Port": 443
+          },
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2es1sunetprodinfrarke2es1i8DD126AC"
+            },
+            "Port": 443
+          },
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2es2sunetprodinfrarke2es2i86F37ABB"
+            },
+            "Port": 443
+          },
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2es3sunetprodinfrarke2es3i87E405D8"
+            },
+            "Port": 443
+          }
+        ],
+        "UnhealthyThresholdCount": 2,
+        "VpcId": {
+          "Ref": "VpcId"
+        }
+      }
+    },
+    "sunetprodinfrarke2albsunetprodinfrarke2albranchertgInstanceGroupA019D86A": {
+      "Type": "AWS::ElasticLoadBalancingV2::TargetGroup",
+      "Properties": {
+        "HealthCheckIntervalSeconds": 30,
+        "HealthCheckPath": "/ping",
+        "HealthCheckPort": "traffic-port",
+        "HealthCheckProtocol": "HTTPS",
+        "HealthCheckTimeoutSeconds": 5,
+        "HealthyThresholdCount": 5,
+        "Matcher": {
+          "HttpCode": "200,403,404"
+        },
+        "Port": 443,
+        "Protocol": "HTTPS",
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ],
+        "TargetGroupAttributes": [
+          {
+            "Key": "stickiness.enabled",
+            "Value": "false"
+          }
+        ],
+        "TargetType": "instance",
+        "Targets": [
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2rancher0sunetprodinfrarke2rancher0i77EB57BF"
+            },
+            "Port": 443
+          },
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2rancher1sunetprodinfrarke2rancher1iC0F414F9"
+            },
+            "Port": 443
+          },
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2rancher2sunetprodinfrarke2rancher2i2E9A3ED1"
+            },
+            "Port": 443
+          }
+        ],
+        "UnhealthyThresholdCount": 2,
+        "VpcId": {
+          "Ref": "VpcId"
+        }
+      }
+    },
+    "sunetprodinfrarke2albsunetprodinfrarke2httpRuleRule38CB61BE": {
+      "Type": "AWS::ElasticLoadBalancingV2::ListenerRule",
+      "Properties": {
+        "Actions": [
+          {
+            "TargetGroupArn": {
+              "Ref": "sunetprodinfrarke2albsunetprodinfrarke2albranchertgInstanceGroupA019D86A"
+            },
+            "Type": "forward"
+          }
+        ],
+        "Conditions": [
+          {
+            "Field": "host-header",
+            "HostHeaderConfig": {
+              "Values": [
+                {
+                  "Ref": "RancherHostname"
+                }
+              ]
+            }
+          }
+        ],
+        "ListenerArn": {
+          "Ref": "sunetprodinfrarke2albsunetprodinfrarke2albalbsunetprodinfrarke2alblistenerBE2F8302"
+        },
+        "Priority": 10,
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ]
+      }
+    },
+    "sunetprodinfrarke2s3bsunetprodinfrarke2s3bs3EF7C4AC5": {
+      "Type": "AWS::S3::Bucket",
+      "Properties": {
+        "BucketEncryption": {
+          "ServerSideEncryptionConfiguration": [
+            {
+              "ServerSideEncryptionByDefault": {
+                "SSEAlgorithm": "AES256"
+              }
+            }
+          ]
+        },
+        "BucketName": {
+          "Ref": "PipelineBucketName"
+        },
+        "LifecycleConfiguration": {
+          "Rules": [
+            {
+              "AbortIncompleteMultipartUpload": {
+                "DaysAfterInitiation": 7
+              },
+              "Status": "Enabled"
+            },
+            {
+              "NoncurrentVersionExpiration": {
+                "NoncurrentDays": 7
+              },
+              "Status": "Enabled"
+            }
+          ]
+        },
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ],
+        "VersioningConfiguration": {
+          "Status": "Enabled"
+        }
+      },
+      "UpdateReplacePolicy": "Retain",
+      "DeletionPolicy": "Retain"
+    },
+    "sunetprodinfrarke2s3bsunetprodinfrarke2s3bs3PolicyDAE8A773": {
+      "Type": "AWS::S3::BucketPolicy",
+      "Properties": {
+        "Bucket": {
+          "Ref": "sunetprodinfrarke2s3bsunetprodinfrarke2s3bs3EF7C4AC5"
+        },
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "s3:*",
+              "Condition": {
+                "Bool": {
+                  "aws:SecureTransport": "false"
+                }
+              },
+              "Effect": "Deny",
+              "Principal": {
+                "AWS": "*"
+              },
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "sunetprodinfrarke2s3bsunetprodinfrarke2s3bs3EF7C4AC5",
+                    "Arn"
+                  ]
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "sunetprodinfrarke2s3bsunetprodinfrarke2s3bs3EF7C4AC5",
+                          "Arn"
+                        ]
+                      },
+                      "/*"
+                    ]
+                  ]
+                }
+              ]
+            },
+            {
+              "Action": "s3:DeleteObjectVersion",
+              "Effect": "Deny",
+              "Principal": {
+                "AWS": "*"
+              },
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "sunetprodinfrarke2s3bsunetprodinfrarke2s3bs3EF7C4AC5",
+                    "Arn"
+                  ]
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "sunetprodinfrarke2s3bsunetprodinfrarke2s3bs3EF7C4AC5",
+                          "Arn"
+                        ]
+                      },
+                      "/*"
+                    ]
+                  ]
+                }
+              ]
+            },
+            {
+              "Action": [
+                "s3:Abort*",
+                "s3:DeleteObject*",
+                "s3:GetBucket*",
+                "s3:GetObject*",
+                "s3:List*",
+                "s3:PutObject",
+                "s3:PutObjectLegalHold",
+                "s3:PutObjectRetention",
+                "s3:PutObjectTagging",
+                "s3:PutObjectVersionTagging"
+              ],
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition"
+                      },
+                      ":iam::",
+                      {
+                        "Ref": "AWS::AccountId"
+                      },
+                      {
+                        "Fn::Sub": ":role/${InstanceRoleName}"
+                      }
+                    ]
+                  ]
+                }
+              },
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "sunetprodinfrarke2s3bsunetprodinfrarke2s3bs3EF7C4AC5",
+                    "Arn"
+                  ]
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      {
+                        "Fn::GetAtt": [
+                          "sunetprodinfrarke2s3bsunetprodinfrarke2s3bs3EF7C4AC5",
+                          "Arn"
+                        ]
+                      },
+                      "/*"
+                    ]
+                  ]
+                }
+              ]
+            }
+          ],
+          "Version": "2012-10-17"
+        }
+      }
+    },
+    "sunetprodinfrarke2k8ssgE2CF2403": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Properties": {
+        "GroupDescription": "Allow All Traffic Within Kubernette Nodes",
+        "GroupName": {
+          "Ref": "NodeSecurityGroupName"
+        },
+        "SecurityGroupEgress": [
+          {
+            "CidrIp": "0.0.0.0/0",
+            "Description": "Allow all outbound traffic by default",
+            "IpProtocol": "-1"
+          }
+        ],
+        "SecurityGroupIngress": [
+          {
+            "Description": "Allow HTTPS Access from ALB SG",
+            "FromPort": 443,
+            "IpProtocol": "tcp",
+            "SourceSecurityGroupId": {
+              "Fn::GetAtt": [
+                "sunetprodinfrarke2albsunetprodinfrarke2albalbsg113F6688",
+                "GroupId"
+              ]
+            },
+            "ToPort": 443
+          },
+          {
+            "CidrIp": {
+              "Ref": "AdminCidr"
+            },
+            "Description": "Allow SSH",
+            "FromPort": 22,
+            "IpProtocol": "tcp",
+            "ToPort": 22
+          },
+          {
+            "CidrIp": "0.0.0.0/0",
+            "Description": "Allow 443 from Any",
+            "FromPort": 443,
+            "IpProtocol": "tcp",
+            "ToPort": 443
+          },
+          {
+            "CidrIp": {
+              "Ref": "VpcCidr"
+            },
+            "Description": "Allow 6443 from VPC (NLB)",
+            "FromPort": 6443,
+            "IpProtocol": "tcp",
+            "ToPort": 6443
+          },
+          {
+            "CidrIp": {
+              "Ref": "VpcCidr"
+            },
+            "Description": "Allow 9345 from VPC (NLB)",
+            "FromPort": 9345,
+            "IpProtocol": "tcp",
+            "ToPort": 9345
+          },
+          {
+            "CidrIp": {
+              "Ref": "VpcCidr"
+            },
+            "Description": "Allow 443 from VPC (NLB)",
+            "FromPort": 443,
+            "IpProtocol": "tcp",
+            "ToPort": 443
+          },
+          {
+            "Description": "Allow HTTPs",
+            "FromPort": 443,
+            "IpProtocol": "tcp",
+            "SourceSecurityGroupId": {
+              "Ref": "ExistingSecurityGroupId"
+            },
+            "ToPort": 443
+          }
+        ],
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ],
+        "VpcId": {
+          "Ref": "VpcId"
+        }
+      }
+    },
+    "sunetprodinfrarke2k8ssgfromSuNetProdStacksunetprodinfrarke2sunetprodinfrarke2k8ssg9EB14043ALLTRAFFIC177E46D1": {
+      "Type": "AWS::EC2::SecurityGroupIngress",
+      "Properties": {
+        "Description": "Allow Traffic From Itself",
+        "GroupId": {
+          "Fn::GetAtt": [
+            "sunetprodinfrarke2k8ssgE2CF2403",
+            "GroupId"
+          ]
+        },
+        "IpProtocol": "-1",
+        "SourceSecurityGroupId": {
+          "Fn::GetAtt": [
+            "sunetprodinfrarke2k8ssgE2CF2403",
+            "GroupId"
+          ]
+        }
+      }
+    },
+    "sunetprodinfrarke2efspipelineEfsSecurityGroup3F8C4559": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Properties": {
+        "GroupDescription": "Security group for EFS mount target",
+        "SecurityGroupEgress": [
+          {
+            "CidrIp": "0.0.0.0/0",
+            "Description": "Allow all outbound traffic by default",
+            "IpProtocol": "-1"
+          }
+        ],
+        "SecurityGroupIngress": [
+          {
+            "CidrIp": {
+              "Ref": "VpcCidr"
+            },
+            "Description": "Allow VPC Access to EFS",
+            "FromPort": 2049,
+            "IpProtocol": "tcp",
+            "ToPort": 2049
+          }
+        ],
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ],
+        "VpcId": {
+          "Ref": "VpcId"
+        }
+      }
+    },
+    "sunetprodinfrarke2efspipelinesunetprodinfrarke2efspipelinefs9926F1D6": {
+      "Type": "AWS::EFS::FileSystem",
+      "Properties": {
+        "BackupPolicy": {
+          "Status": "ENABLED"
+        },
+        "Encrypted": true,
+        "FileSystemPolicy": {
+          "Statement": [
+            {
+              "Action": [
+                "elasticfilesystem:ClientMount",
+                "elasticfilesystem:ClientRootAccess",
+                "elasticfilesystem:ClientWrite"
+              ],
+              "Condition": {
+                "Bool": {
+                  "elasticfilesystem:AccessedViaMountTarget": "true"
+                }
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition"
+                      },
+                      ":iam::",
+                      {
+                        "Ref": "AWS::AccountId"
+                      },
+                      {
+                        "Fn::Sub": ":role/${InstanceRoleName}"
+                      }
+                    ]
+                  ]
+                }
+              },
+              "Resource": "*"
+            },
+            {
+              "Action": [
+                "elasticfilesystem:ClientRootAccess",
+                "elasticfilesystem:ClientWrite"
+              ],
+              "Condition": {
+                "Bool": {
+                  "elasticfilesystem:AccessedViaMountTarget": "true"
+                }
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": "*"
+              }
+            }
+          ],
+          "Version": "2012-10-17"
+        },
+        "FileSystemTags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "Name",
+            "Value": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2efs_pipeline/sunetprod-infrarke2efs_pipeline-fs"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ],
+        "LifecyclePolicies": [
+          {
+            "TransitionToIA": "AFTER_14_DAYS"
+          },
+          {
+            "TransitionToPrimaryStorageClass": "AFTER_1_ACCESS"
+          }
+        ],
+        "ThroughputMode": "elastic"
+      },
+      "UpdateReplacePolicy": "Retain",
+      "DeletionPolicy": "Retain"
+    },
+    "sunetprodinfrarke2efspipelinesunetprodinfrarke2efspipelinefsEfsMountTargetPrivateSubnet15FF269E6": {
+      "Type": "AWS::EFS::MountTarget",
+      "Properties": {
+        "FileSystemId": {
+          "Ref": "sunetprodinfrarke2efspipelinesunetprodinfrarke2efspipelinefs9926F1D6"
+        },
+        "SecurityGroups": [
+          {
+            "Fn::GetAtt": [
+              "sunetprodinfrarke2efspipelineEfsSecurityGroup3F8C4559",
+              "GroupId"
+            ]
+          }
+        ],
+        "SubnetId": {
+          "Ref": "PrivateSubnet1"
+        }
+      }
+    },
+    "sunetprodinfrarke2efspipelinesunetprodinfrarke2efspipelinefsEfsMountTargetPrivateSubnet2B6FC7F44": {
+      "Type": "AWS::EFS::MountTarget",
+      "Properties": {
+        "FileSystemId": {
+          "Ref": "sunetprodinfrarke2efspipelinesunetprodinfrarke2efspipelinefs9926F1D6"
+        },
+        "SecurityGroups": [
+          {
+            "Fn::GetAtt": [
+              "sunetprodinfrarke2efspipelineEfsSecurityGroup3F8C4559",
+              "GroupId"
+            ]
+          }
+        ],
+        "SubnetId": {
+          "Ref": "PrivateSubnet2"
+        }
+      }
+    },
+    "sunetprodinfrarke2efsutilityEfsSecurityGroupB621E334": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Properties": {
+        "GroupDescription": "Security group for EFS mount target",
+        "SecurityGroupEgress": [
+          {
+            "CidrIp": "0.0.0.0/0",
+            "Description": "Allow all outbound traffic by default",
+            "IpProtocol": "-1"
+          }
+        ],
+        "SecurityGroupIngress": [
+          {
+            "CidrIp": {
+              "Ref": "VpcCidr"
+            },
+            "Description": "Allow VPC Access to EFS",
+            "FromPort": 2049,
+            "IpProtocol": "tcp",
+            "ToPort": 2049
+          }
+        ],
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ],
+        "VpcId": {
+          "Ref": "VpcId"
+        }
+      }
+    },
+    "sunetprodinfrarke2efsutilitysunetprodinfrarke2efsutilityfs0BD13B68": {
+      "Type": "AWS::EFS::FileSystem",
+      "Properties": {
+        "BackupPolicy": {
+          "Status": "ENABLED"
+        },
+        "Encrypted": true,
+        "FileSystemPolicy": {
+          "Statement": [
+            {
+              "Action": [
+                "elasticfilesystem:ClientMount",
+                "elasticfilesystem:ClientRootAccess",
+                "elasticfilesystem:ClientWrite"
+              ],
+              "Condition": {
+                "Bool": {
+                  "elasticfilesystem:AccessedViaMountTarget": "true"
+                }
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition"
+                      },
+                      ":iam::",
+                      {
+                        "Ref": "AWS::AccountId"
+                      },
+                      {
+                        "Fn::Sub": ":role/${InstanceRoleName}"
+                      }
+                    ]
+                  ]
+                }
+              },
+              "Resource": "*"
+            },
+            {
+              "Action": [
+                "elasticfilesystem:ClientRootAccess",
+                "elasticfilesystem:ClientWrite"
+              ],
+              "Condition": {
+                "Bool": {
+                  "elasticfilesystem:AccessedViaMountTarget": "true"
+                }
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "AWS": "*"
+              }
+            }
+          ],
+          "Version": "2012-10-17"
+        },
+        "FileSystemTags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "Name",
+            "Value": "SuNetProdStack/sunetprod-infrarke2/sunetprod-infrarke2efs_utility/sunetprod-infrarke2efs_utility-fs"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ],
+        "LifecyclePolicies": [
+          {
+            "TransitionToIA": "AFTER_14_DAYS"
+          },
+          {
+            "TransitionToPrimaryStorageClass": "AFTER_1_ACCESS"
+          }
+        ],
+        "ThroughputMode": "elastic"
+      },
+      "UpdateReplacePolicy": "Retain",
+      "DeletionPolicy": "Retain"
+    },
+    "sunetprodinfrarke2efsutilitysunetprodinfrarke2efsutilityfsEfsMountTargetPrivateSubnet1BDBD80BC": {
+      "Type": "AWS::EFS::MountTarget",
+      "Properties": {
+        "FileSystemId": {
+          "Ref": "sunetprodinfrarke2efsutilitysunetprodinfrarke2efsutilityfs0BD13B68"
+        },
+        "SecurityGroups": [
+          {
+            "Fn::GetAtt": [
+              "sunetprodinfrarke2efsutilityEfsSecurityGroupB621E334",
+              "GroupId"
+            ]
+          }
+        ],
+        "SubnetId": {
+          "Ref": "PrivateSubnet1"
+        }
+      }
+    },
+    "sunetprodinfrarke2efsutilitysunetprodinfrarke2efsutilityfsEfsMountTargetPrivateSubnet2B40382E3": {
+      "Type": "AWS::EFS::MountTarget",
+      "Properties": {
+        "FileSystemId": {
+          "Ref": "sunetprodinfrarke2efsutilitysunetprodinfrarke2efsutilityfs0BD13B68"
+        },
+        "SecurityGroups": [
+          {
+            "Fn::GetAtt": [
+              "sunetprodinfrarke2efsutilityEfsSecurityGroupB621E334",
+              "GroupId"
+            ]
+          }
+        ],
+        "SubnetId": {
+          "Ref": "PrivateSubnet2"
+        }
+      }
+    },
+    "sunetprodinfrarke2nlbsgsunetprodinfrarke2nlbsgnlbEE3F4F31": {
+      "Type": "AWS::ElasticLoadBalancingV2::LoadBalancer",
+      "Properties": {
+        "LoadBalancerAttributes": [
+          {
+            "Key": "deletion_protection.enabled",
+            "Value": "true"
+          }
+        ],
+        "Scheme": "internal",
+        "SecurityGroups": [
+          {
+            "Fn::GetAtt": [
+              "sunetprodinfrarke2k8ssgE2CF2403",
+              "GroupId"
+            ]
+          }
+        ],
+        "Subnets": [
+          {
+            "Ref": "PrivateSubnet1"
+          },
+          {
+            "Ref": "PrivateSubnet2"
+          }
+        ],
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ],
+        "Type": "network"
+      }
+    },
+    "sunetprodinfrarke2nlbsgsunetprodinfrarke2nlbsgnlbsunetprodinfrarke2listner443listener44322000157": {
+      "Type": "AWS::ElasticLoadBalancingV2::Listener",
+      "Properties": {
+        "DefaultActions": [
+          {
+            "TargetGroupArn": {
+              "Ref": "sunetprodinfrarke2nlbsgsunetprodinfrarke2tg6443InstanceGroup7D9824BD"
+            },
+            "Type": "forward"
+          }
+        ],
+        "LoadBalancerArn": {
+          "Ref": "sunetprodinfrarke2nlbsgsunetprodinfrarke2nlbsgnlbEE3F4F31"
+        },
+        "Port": 443,
+        "Protocol": "TCP",
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ]
+      }
+    },
+    "sunetprodinfrarke2nlbsgsunetprodinfrarke2nlbsgnlbsunetprodinfrarke2listner9345listener9345D32EDCD5": {
+      "Type": "AWS::ElasticLoadBalancingV2::Listener",
+      "Properties": {
+        "DefaultActions": [
+          {
+            "TargetGroupArn": {
+              "Ref": "sunetprodinfrarke2nlbsgsunetprodinfrarke2tg9345InstanceGroup76B349ED"
+            },
+            "Type": "forward"
+          }
+        ],
+        "LoadBalancerArn": {
+          "Ref": "sunetprodinfrarke2nlbsgsunetprodinfrarke2nlbsgnlbEE3F4F31"
+        },
+        "Port": 9345,
+        "Protocol": "TCP",
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ]
+      }
+    },
+    "sunetprodinfrarke2nlbsgsunetprodinfrarke2nlbsgnlbsunetprodinfrarke2listner4443listener4443B708A693": {
+      "Type": "AWS::ElasticLoadBalancingV2::Listener",
+      "Properties": {
+        "DefaultActions": [
+          {
+            "TargetGroupArn": {
+              "Ref": "sunetprodinfrarke2nlbsgsunetprodinfrarke2ranchertg6443InstanceGroupF4F7C405"
+            },
+            "Type": "forward"
+          }
+        ],
+        "LoadBalancerArn": {
+          "Ref": "sunetprodinfrarke2nlbsgsunetprodinfrarke2nlbsgnlbEE3F4F31"
+        },
+        "Port": 4443,
+        "Protocol": "TCP",
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ]
+      }
+    },
+    "sunetprodinfrarke2nlbsgsunetprodinfrarke2nlbsgnlbsunetprodinfrarke2listner49345listener4934558BCB147": {
+      "Type": "AWS::ElasticLoadBalancingV2::Listener",
+      "Properties": {
+        "DefaultActions": [
+          {
+            "TargetGroupArn": {
+              "Ref": "sunetprodinfrarke2nlbsgsunetprodinfrarke2ranchertg9345InstanceGroup897E1124"
+            },
+            "Type": "forward"
+          }
+        ],
+        "LoadBalancerArn": {
+          "Ref": "sunetprodinfrarke2nlbsgsunetprodinfrarke2nlbsgnlbEE3F4F31"
+        },
+        "Port": 49345,
+        "Protocol": "TCP",
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ]
+      }
+    },
+    "sunetprodinfrarke2nlbsgsunetprodinfrarke2tg9345InstanceGroup76B349ED": {
+      "Type": "AWS::ElasticLoadBalancingV2::TargetGroup",
+      "Properties": {
+        "Port": 9345,
+        "Protocol": "TCP",
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ],
+        "TargetType": "instance",
+        "Targets": [
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2cp0sunetprodinfrarke2cp0i7ACE2968"
+            },
+            "Port": 9345
+          },
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2cp1sunetprodinfrarke2cp1i1A79DED0"
+            },
+            "Port": 9345
+          },
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2cp2sunetprodinfrarke2cp2i1D416662"
+            },
+            "Port": 9345
+          }
+        ],
+        "VpcId": {
+          "Ref": "VpcId"
+        }
+      }
+    },
+    "sunetprodinfrarke2nlbsgsunetprodinfrarke2tg6443InstanceGroup7D9824BD": {
+      "Type": "AWS::ElasticLoadBalancingV2::TargetGroup",
+      "Properties": {
+        "Port": 6443,
+        "Protocol": "TCP",
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ],
+        "TargetType": "instance",
+        "Targets": [
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2cp0sunetprodinfrarke2cp0i7ACE2968"
+            },
+            "Port": 6443
+          },
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2cp1sunetprodinfrarke2cp1i1A79DED0"
+            },
+            "Port": 6443
+          },
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2cp2sunetprodinfrarke2cp2i1D416662"
+            },
+            "Port": 6443
+          }
+        ],
+        "VpcId": {
+          "Ref": "VpcId"
+        }
+      }
+    },
+    "sunetprodinfrarke2nlbsgsunetprodinfrarke2ranchertg9345InstanceGroup897E1124": {
+      "Type": "AWS::ElasticLoadBalancingV2::TargetGroup",
+      "Properties": {
+        "Port": 9345,
+        "Protocol": "TCP",
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ],
+        "TargetType": "instance",
+        "Targets": [
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2rancher0sunetprodinfrarke2rancher0i77EB57BF"
+            },
+            "Port": 9345
+          },
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2rancher1sunetprodinfrarke2rancher1iC0F414F9"
+            },
+            "Port": 9345
+          },
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2rancher2sunetprodinfrarke2rancher2i2E9A3ED1"
+            },
+            "Port": 9345
+          }
+        ],
+        "VpcId": {
+          "Ref": "VpcId"
+        }
+      }
+    },
+    "sunetprodinfrarke2nlbsgsunetprodinfrarke2ranchertg6443InstanceGroupF4F7C405": {
+      "Type": "AWS::ElasticLoadBalancingV2::TargetGroup",
+      "Properties": {
+        "Port": 6443,
+        "Protocol": "TCP",
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ],
+        "TargetType": "instance",
+        "Targets": [
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2rancher0sunetprodinfrarke2rancher0i77EB57BF"
+            },
+            "Port": 6443
+          },
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2rancher1sunetprodinfrarke2rancher1iC0F414F9"
+            },
+            "Port": 6443
+          },
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2rancher2sunetprodinfrarke2rancher2i2E9A3ED1"
+            },
+            "Port": 6443
+          }
+        ],
+        "VpcId": {
+          "Ref": "VpcId"
+        }
+      }
+    },
+    "sunetprodinfrarke2svcnlbsunetprodinfrarke2svcnlbnlbD61AFFF2": {
+      "Type": "AWS::ElasticLoadBalancingV2::LoadBalancer",
+      "Properties": {
+        "LoadBalancerAttributes": [
+          {
+            "Key": "deletion_protection.enabled",
+            "Value": "true"
+          }
+        ],
+        "Scheme": "internal",
+        "Subnets": [
+          {
+            "Ref": "PrivateSubnet1"
+          },
+          {
+            "Ref": "PrivateSubnet2"
+          }
+        ],
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ],
+        "Type": "network"
+      }
+    },
+    "sunetprodinfrarke2svcnlbsunetprodinfrarke2svcnlbnlbsunetprodinfrarke2listner443listener443A475CA5B": {
+      "Type": "AWS::ElasticLoadBalancingV2::Listener",
+      "Properties": {
+        "DefaultActions": [
+          {
+            "TargetGroupArn": {
+              "Ref": "sunetprodinfrarke2svcnlbsunetprodinfrarke2tg443InstanceGroupA2D36EAA"
+            },
+            "Type": "forward"
+          }
+        ],
+        "LoadBalancerArn": {
+          "Ref": "sunetprodinfrarke2svcnlbsunetprodinfrarke2svcnlbnlbD61AFFF2"
+        },
+        "Port": 443,
+        "Protocol": "TCP",
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ]
+      }
+    },
+    "sunetprodinfrarke2svcnlbsunetprodinfrarke2tg443InstanceGroupA2D36EAA": {
+      "Type": "AWS::ElasticLoadBalancingV2::TargetGroup",
+      "Properties": {
+        "Port": 443,
+        "Protocol": "TCP",
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ],
+        "TargetType": "instance",
+        "Targets": [
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2rke20sunetprodinfrarke2rke20iA2BC660C"
+            },
+            "Port": 443
+          },
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2rke21sunetprodinfrarke2rke21i5A8C409B"
+            },
+            "Port": 443
+          },
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2rke22sunetprodinfrarke2rke22i2AB3DB41"
+            },
+            "Port": 443
+          },
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2rke23sunetprodinfrarke2rke23i56DCCF9A"
+            },
+            "Port": 443
+          },
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2rke24sunetprodinfrarke2rke24iFBAE8915"
+            },
+            "Port": 443
+          },
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2rke25sunetprodinfrarke2rke25i15D7390D"
+            },
+            "Port": 443
+          },
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2rke26sunetprodinfrarke2rke26i52AD1D3A"
+            },
+            "Port": 443
+          },
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2rke27sunetprodinfrarke2rke27iA601D031"
+            },
+            "Port": 443
+          },
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2rke28sunetprodinfrarke2rke28i75F09EDC"
+            },
+            "Port": 443
+          },
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2rke29sunetprodinfrarke2rke29i82AA66BD"
+            },
+            "Port": 443
+          },
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2rke210sunetprodinfrarke2rke210i95A749EA"
+            },
+            "Port": 443
+          },
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2rke211sunetprodinfrarke2rke211i7AB3072A"
+            },
+            "Port": 443
+          },
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2es0sunetprodinfrarke2es0i02197C63"
+            },
+            "Port": 443
+          },
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2es1sunetprodinfrarke2es1i8DD126AC"
+            },
+            "Port": 443
+          },
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2es2sunetprodinfrarke2es2i86F37ABB"
+            },
+            "Port": 443
+          },
+          {
+            "Id": {
+              "Ref": "sunetprodinfrarke2es3sunetprodinfrarke2es3i87E405D8"
+            },
+            "Port": 443
+          }
+        ],
+        "VpcId": {
+          "Ref": "VpcId"
+        }
+      }
+    },
+    "sunetprodinfrarke2rke20sunetprodinfrarke2rke20iA2BC660C": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "BlockDeviceMappings": [
+          {
+            "DeviceName": "/dev/sda1",
+            "Ebs": {
+              "VolumeSize": 1024,
+              "VolumeType": "gp3"
+            }
+          },
+          {
+            "DeviceName": "/dev/sdb",
+            "Ebs": {
+              "VolumeSize": 200,
+              "VolumeType": "gp3"
+            }
+          }
+        ],
+        "IamInstanceProfile": {
+          "Ref": "InstanceProfileName"
+        },
+        "ImageId": {
+          "Ref": "AmiId"
+        },
+        "InstanceType": {
+          "Ref": "WorkerInstanceType"
+        },
+        "KeyName": {
+          "Ref": "KeyPairName"
+        },
+        "PropagateTagsToVolumeOnCreation": true,
+        "SecurityGroupIds": [
+          {
+            "Fn::GetAtt": [
+              "sunetprodinfrarke2k8ssgE2CF2403",
+              "GroupId"
+            ]
+          },
+          {
+            "Ref": "ExistingSecurityGroupId"
+          }
+        ],
+        "SubnetId": {
+          "Ref": "PrivateSubnet1"
+        },
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "Name",
+            "Value": "p-up-rke2-0"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": [
+              "",
+              [
+                "Content-Type: multipart/mixed; boundary=\"+AWS+CDK+User+Data+Separator==\"\nMIME-Version: 1.0\n\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+                {
+                  "Fn::Base64": {
+                    "Fn::Sub": "#!/bin/bash -xe\naws s3 cp s3://${BootstrapBucketName}/${BootstrapObjectKey} ./\nchmod +x ./userdata.sh\n./userdata.sh c21aprke000twzj p-up-rke2-0"
+                  }
+                },
+                "\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+                {
+                  "Fn::Base64": "#!/bin/bash -xe\nreboot now"
+                },
+                "\n--+AWS+CDK+User+Data+Separator==--\n"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    "sunetprodinfrarke2rke21sunetprodinfrarke2rke21i5A8C409B": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "BlockDeviceMappings": [
+          {
+            "DeviceName": "/dev/sda1",
+            "Ebs": {
+              "VolumeSize": 1024,
+              "VolumeType": "gp3"
+            }
+          },
+          {
+            "DeviceName": "/dev/sdb",
+            "Ebs": {
+              "VolumeSize": 200,
+              "VolumeType": "gp3"
+            }
+          }
+        ],
+        "IamInstanceProfile": {
+          "Ref": "InstanceProfileName"
+        },
+        "ImageId": {
+          "Ref": "AmiId"
+        },
+        "InstanceType": {
+          "Ref": "WorkerInstanceType"
+        },
+        "KeyName": {
+          "Ref": "KeyPairName"
+        },
+        "PropagateTagsToVolumeOnCreation": true,
+        "SecurityGroupIds": [
+          {
+            "Fn::GetAtt": [
+              "sunetprodinfrarke2k8ssgE2CF2403",
+              "GroupId"
+            ]
+          },
+          {
+            "Ref": "ExistingSecurityGroupId"
+          }
+        ],
+        "SubnetId": {
+          "Ref": "PrivateSubnet2"
+        },
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "Name",
+            "Value": "p-up-rke2-1"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": [
+              "",
+              [
+                "Content-Type: multipart/mixed; boundary=\"+AWS+CDK+User+Data+Separator==\"\nMIME-Version: 1.0\n\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+                {
+                  "Fn::Base64": {
+                    "Fn::Sub": "#!/bin/bash -xe\naws s3 cp s3://${BootstrapBucketName}/${BootstrapObjectKey} ./\nchmod +x ./userdata.sh\n./userdata.sh c21aprke001twzj p-up-rke2-1"
+                  }
+                },
+                "\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+                {
+                  "Fn::Base64": "#!/bin/bash -xe\nreboot now"
+                },
+                "\n--+AWS+CDK+User+Data+Separator==--\n"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    "sunetprodinfrarke2rke22sunetprodinfrarke2rke22i2AB3DB41": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "BlockDeviceMappings": [
+          {
+            "DeviceName": "/dev/sda1",
+            "Ebs": {
+              "VolumeSize": 1024,
+              "VolumeType": "gp3"
+            }
+          },
+          {
+            "DeviceName": "/dev/sdb",
+            "Ebs": {
+              "VolumeSize": 200,
+              "VolumeType": "gp3"
+            }
+          }
+        ],
+        "IamInstanceProfile": {
+          "Ref": "InstanceProfileName"
+        },
+        "ImageId": {
+          "Ref": "AmiId"
+        },
+        "InstanceType": {
+          "Ref": "WorkerInstanceType"
+        },
+        "KeyName": {
+          "Ref": "KeyPairName"
+        },
+        "PropagateTagsToVolumeOnCreation": true,
+        "SecurityGroupIds": [
+          {
+            "Fn::GetAtt": [
+              "sunetprodinfrarke2k8ssgE2CF2403",
+              "GroupId"
+            ]
+          },
+          {
+            "Ref": "ExistingSecurityGroupId"
+          }
+        ],
+        "SubnetId": {
+          "Ref": "PrivateSubnet1"
+        },
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "Name",
+            "Value": "p-up-rke2-2"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": [
+              "",
+              [
+                "Content-Type: multipart/mixed; boundary=\"+AWS+CDK+User+Data+Separator==\"\nMIME-Version: 1.0\n\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+                {
+                  "Fn::Base64": {
+                    "Fn::Sub": "#!/bin/bash -xe\naws s3 cp s3://${BootstrapBucketName}/${BootstrapObjectKey} ./\nchmod +x ./userdata.sh\n./userdata.sh c21aprke002twzj p-up-rke2-2"
+                  }
+                },
+                "\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+                {
+                  "Fn::Base64": "#!/bin/bash -xe\nreboot now"
+                },
+                "\n--+AWS+CDK+User+Data+Separator==--\n"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    "sunetprodinfrarke2rke23sunetprodinfrarke2rke23i56DCCF9A": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "BlockDeviceMappings": [
+          {
+            "DeviceName": "/dev/sda1",
+            "Ebs": {
+              "VolumeSize": 1024,
+              "VolumeType": "gp3"
+            }
+          },
+          {
+            "DeviceName": "/dev/sdb",
+            "Ebs": {
+              "VolumeSize": 200,
+              "VolumeType": "gp3"
+            }
+          }
+        ],
+        "IamInstanceProfile": {
+          "Ref": "InstanceProfileName"
+        },
+        "ImageId": {
+          "Ref": "AmiId"
+        },
+        "InstanceType": {
+          "Ref": "WorkerInstanceType"
+        },
+        "KeyName": {
+          "Ref": "KeyPairName"
+        },
+        "PropagateTagsToVolumeOnCreation": true,
+        "SecurityGroupIds": [
+          {
+            "Fn::GetAtt": [
+              "sunetprodinfrarke2k8ssgE2CF2403",
+              "GroupId"
+            ]
+          },
+          {
+            "Ref": "ExistingSecurityGroupId"
+          }
+        ],
+        "SubnetId": {
+          "Ref": "PrivateSubnet2"
+        },
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "Name",
+            "Value": "p-up-rke2-3"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": [
+              "",
+              [
+                "Content-Type: multipart/mixed; boundary=\"+AWS+CDK+User+Data+Separator==\"\nMIME-Version: 1.0\n\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+                {
+                  "Fn::Base64": {
+                    "Fn::Sub": "#!/bin/bash -xe\naws s3 cp s3://${BootstrapBucketName}/${BootstrapObjectKey} ./\nchmod +x ./userdata.sh\n./userdata.sh c21aprke003twzj p-up-rke2-3"
+                  }
+                },
+                "\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+                {
+                  "Fn::Base64": "#!/bin/bash -xe\nreboot now"
+                },
+                "\n--+AWS+CDK+User+Data+Separator==--\n"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    "sunetprodinfrarke2rke24sunetprodinfrarke2rke24iFBAE8915": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "BlockDeviceMappings": [
+          {
+            "DeviceName": "/dev/sda1",
+            "Ebs": {
+              "VolumeSize": 1024,
+              "VolumeType": "gp3"
+            }
+          },
+          {
+            "DeviceName": "/dev/sdb",
+            "Ebs": {
+              "VolumeSize": 200,
+              "VolumeType": "gp3"
+            }
+          }
+        ],
+        "IamInstanceProfile": {
+          "Ref": "InstanceProfileName"
+        },
+        "ImageId": {
+          "Ref": "AmiId"
+        },
+        "InstanceType": {
+          "Ref": "WorkerInstanceType"
+        },
+        "KeyName": {
+          "Ref": "KeyPairName"
+        },
+        "PropagateTagsToVolumeOnCreation": true,
+        "SecurityGroupIds": [
+          {
+            "Fn::GetAtt": [
+              "sunetprodinfrarke2k8ssgE2CF2403",
+              "GroupId"
+            ]
+          },
+          {
+            "Ref": "ExistingSecurityGroupId"
+          }
+        ],
+        "SubnetId": {
+          "Ref": "PrivateSubnet1"
+        },
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "Name",
+            "Value": "p-up-rke2-4"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": [
+              "",
+              [
+                "Content-Type: multipart/mixed; boundary=\"+AWS+CDK+User+Data+Separator==\"\nMIME-Version: 1.0\n\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+                {
+                  "Fn::Base64": {
+                    "Fn::Sub": "#!/bin/bash -xe\naws s3 cp s3://${BootstrapBucketName}/${BootstrapObjectKey} ./\nchmod +x ./userdata.sh\n./userdata.sh c21aprke004twzj p-up-rke2-4"
+                  }
+                },
+                "\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+                {
+                  "Fn::Base64": "#!/bin/bash -xe\nreboot now"
+                },
+                "\n--+AWS+CDK+User+Data+Separator==--\n"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    "sunetprodinfrarke2rke25sunetprodinfrarke2rke25i15D7390D": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "BlockDeviceMappings": [
+          {
+            "DeviceName": "/dev/sda1",
+            "Ebs": {
+              "VolumeSize": 1024,
+              "VolumeType": "gp3"
+            }
+          },
+          {
+            "DeviceName": "/dev/sdb",
+            "Ebs": {
+              "VolumeSize": 200,
+              "VolumeType": "gp3"
+            }
+          }
+        ],
+        "IamInstanceProfile": {
+          "Ref": "InstanceProfileName"
+        },
+        "ImageId": {
+          "Ref": "AmiId"
+        },
+        "InstanceType": {
+          "Ref": "WorkerInstanceType"
+        },
+        "KeyName": {
+          "Ref": "KeyPairName"
+        },
+        "PropagateTagsToVolumeOnCreation": true,
+        "SecurityGroupIds": [
+          {
+            "Fn::GetAtt": [
+              "sunetprodinfrarke2k8ssgE2CF2403",
+              "GroupId"
+            ]
+          },
+          {
+            "Ref": "ExistingSecurityGroupId"
+          }
+        ],
+        "SubnetId": {
+          "Ref": "PrivateSubnet2"
+        },
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "Name",
+            "Value": "p-up-rke2-5"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": [
+              "",
+              [
+                "Content-Type: multipart/mixed; boundary=\"+AWS+CDK+User+Data+Separator==\"\nMIME-Version: 1.0\n\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+                {
+                  "Fn::Base64": {
+                    "Fn::Sub": "#!/bin/bash -xe\naws s3 cp s3://${BootstrapBucketName}/${BootstrapObjectKey} ./\nchmod +x ./userdata.sh\n./userdata.sh c21aprke005twzj p-up-rke2-5"
+                  }
+                },
+                "\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+                {
+                  "Fn::Base64": "#!/bin/bash -xe\nreboot now"
+                },
+                "\n--+AWS+CDK+User+Data+Separator==--\n"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    "sunetprodinfrarke2rke26sunetprodinfrarke2rke26i52AD1D3A": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "BlockDeviceMappings": [
+          {
+            "DeviceName": "/dev/sda1",
+            "Ebs": {
+              "VolumeSize": 1024,
+              "VolumeType": "gp3"
+            }
+          },
+          {
+            "DeviceName": "/dev/sdb",
+            "Ebs": {
+              "VolumeSize": 200,
+              "VolumeType": "gp3"
+            }
+          }
+        ],
+        "IamInstanceProfile": {
+          "Ref": "InstanceProfileName"
+        },
+        "ImageId": {
+          "Ref": "AmiId"
+        },
+        "InstanceType": {
+          "Ref": "WorkerInstanceType"
+        },
+        "KeyName": {
+          "Ref": "KeyPairName"
+        },
+        "PropagateTagsToVolumeOnCreation": true,
+        "SecurityGroupIds": [
+          {
+            "Fn::GetAtt": [
+              "sunetprodinfrarke2k8ssgE2CF2403",
+              "GroupId"
+            ]
+          },
+          {
+            "Ref": "ExistingSecurityGroupId"
+          }
+        ],
+        "SubnetId": {
+          "Ref": "PrivateSubnet1"
+        },
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "Name",
+            "Value": "p-up-rke2-6"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": [
+              "",
+              [
+                "Content-Type: multipart/mixed; boundary=\"+AWS+CDK+User+Data+Separator==\"\nMIME-Version: 1.0\n\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+                {
+                  "Fn::Base64": {
+                    "Fn::Sub": "#!/bin/bash -xe\naws s3 cp s3://${BootstrapBucketName}/${BootstrapObjectKey} ./\nchmod +x ./userdata.sh\n./userdata.sh c21aprke006twzj p-up-rke2-6"
+                  }
+                },
+                "\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+                {
+                  "Fn::Base64": "#!/bin/bash -xe\nreboot now"
+                },
+                "\n--+AWS+CDK+User+Data+Separator==--\n"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    "sunetprodinfrarke2rke27sunetprodinfrarke2rke27iA601D031": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "BlockDeviceMappings": [
+          {
+            "DeviceName": "/dev/sda1",
+            "Ebs": {
+              "VolumeSize": 1024,
+              "VolumeType": "gp3"
+            }
+          },
+          {
+            "DeviceName": "/dev/sdb",
+            "Ebs": {
+              "VolumeSize": 200,
+              "VolumeType": "gp3"
+            }
+          }
+        ],
+        "IamInstanceProfile": {
+          "Ref": "InstanceProfileName"
+        },
+        "ImageId": {
+          "Ref": "AmiId"
+        },
+        "InstanceType": {
+          "Ref": "WorkerInstanceType"
+        },
+        "KeyName": {
+          "Ref": "KeyPairName"
+        },
+        "PropagateTagsToVolumeOnCreation": true,
+        "SecurityGroupIds": [
+          {
+            "Fn::GetAtt": [
+              "sunetprodinfrarke2k8ssgE2CF2403",
+              "GroupId"
+            ]
+          },
+          {
+            "Ref": "ExistingSecurityGroupId"
+          }
+        ],
+        "SubnetId": {
+          "Ref": "PrivateSubnet2"
+        },
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "Name",
+            "Value": "p-up-rke2-7"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": [
+              "",
+              [
+                "Content-Type: multipart/mixed; boundary=\"+AWS+CDK+User+Data+Separator==\"\nMIME-Version: 1.0\n\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+                {
+                  "Fn::Base64": {
+                    "Fn::Sub": "#!/bin/bash -xe\naws s3 cp s3://${BootstrapBucketName}/${BootstrapObjectKey} ./\nchmod +x ./userdata.sh\n./userdata.sh c21aprke007twzj p-up-rke2-7"
+                  }
+                },
+                "\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+                {
+                  "Fn::Base64": "#!/bin/bash -xe\nreboot now"
+                },
+                "\n--+AWS+CDK+User+Data+Separator==--\n"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    "sunetprodinfrarke2rke28sunetprodinfrarke2rke28i75F09EDC": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "BlockDeviceMappings": [
+          {
+            "DeviceName": "/dev/sda1",
+            "Ebs": {
+              "VolumeSize": 1024,
+              "VolumeType": "gp3"
+            }
+          },
+          {
+            "DeviceName": "/dev/sdb",
+            "Ebs": {
+              "VolumeSize": 200,
+              "VolumeType": "gp3"
+            }
+          }
+        ],
+        "IamInstanceProfile": {
+          "Ref": "InstanceProfileName"
+        },
+        "ImageId": {
+          "Ref": "AmiId"
+        },
+        "InstanceType": {
+          "Ref": "WorkerInstanceType"
+        },
+        "KeyName": {
+          "Ref": "KeyPairName"
+        },
+        "PropagateTagsToVolumeOnCreation": true,
+        "SecurityGroupIds": [
+          {
+            "Fn::GetAtt": [
+              "sunetprodinfrarke2k8ssgE2CF2403",
+              "GroupId"
+            ]
+          },
+          {
+            "Ref": "ExistingSecurityGroupId"
+          }
+        ],
+        "SubnetId": {
+          "Ref": "PrivateSubnet1"
+        },
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "Name",
+            "Value": "p-up-rke2-8"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": [
+              "",
+              [
+                "Content-Type: multipart/mixed; boundary=\"+AWS+CDK+User+Data+Separator==\"\nMIME-Version: 1.0\n\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+                {
+                  "Fn::Base64": {
+                    "Fn::Sub": "#!/bin/bash -xe\naws s3 cp s3://${BootstrapBucketName}/${BootstrapObjectKey} ./\nchmod +x ./userdata.sh\n./userdata.sh c21aprke008twzj p-up-rke2-8"
+                  }
+                },
+                "\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+                {
+                  "Fn::Base64": "#!/bin/bash -xe\nreboot now"
+                },
+                "\n--+AWS+CDK+User+Data+Separator==--\n"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    "sunetprodinfrarke2rke29sunetprodinfrarke2rke29i82AA66BD": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "BlockDeviceMappings": [
+          {
+            "DeviceName": "/dev/sda1",
+            "Ebs": {
+              "VolumeSize": 1024,
+              "VolumeType": "gp3"
+            }
+          },
+          {
+            "DeviceName": "/dev/sdb",
+            "Ebs": {
+              "VolumeSize": 200,
+              "VolumeType": "gp3"
+            }
+          }
+        ],
+        "IamInstanceProfile": {
+          "Ref": "InstanceProfileName"
+        },
+        "ImageId": {
+          "Ref": "AmiId"
+        },
+        "InstanceType": {
+          "Ref": "WorkerInstanceType"
+        },
+        "KeyName": {
+          "Ref": "KeyPairName"
+        },
+        "PropagateTagsToVolumeOnCreation": true,
+        "SecurityGroupIds": [
+          {
+            "Fn::GetAtt": [
+              "sunetprodinfrarke2k8ssgE2CF2403",
+              "GroupId"
+            ]
+          },
+          {
+            "Ref": "ExistingSecurityGroupId"
+          }
+        ],
+        "SubnetId": {
+          "Ref": "PrivateSubnet2"
+        },
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "Name",
+            "Value": "p-up-rke2-9"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": [
+              "",
+              [
+                "Content-Type: multipart/mixed; boundary=\"+AWS+CDK+User+Data+Separator==\"\nMIME-Version: 1.0\n\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+                {
+                  "Fn::Base64": {
+                    "Fn::Sub": "#!/bin/bash -xe\naws s3 cp s3://${BootstrapBucketName}/${BootstrapObjectKey} ./\nchmod +x ./userdata.sh\n./userdata.sh c21aprke009twzj p-up-rke2-9"
+                  }
+                },
+                "\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+                {
+                  "Fn::Base64": "#!/bin/bash -xe\nreboot now"
+                },
+                "\n--+AWS+CDK+User+Data+Separator==--\n"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    "sunetprodinfrarke2rke210sunetprodinfrarke2rke210i95A749EA": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "BlockDeviceMappings": [
+          {
+            "DeviceName": "/dev/sda1",
+            "Ebs": {
+              "VolumeSize": 1024,
+              "VolumeType": "gp3"
+            }
+          },
+          {
+            "DeviceName": "/dev/sdb",
+            "Ebs": {
+              "VolumeSize": 200,
+              "VolumeType": "gp3"
+            }
+          }
+        ],
+        "IamInstanceProfile": {
+          "Ref": "InstanceProfileName"
+        },
+        "ImageId": {
+          "Ref": "AmiId"
+        },
+        "InstanceType": {
+          "Ref": "WorkerInstanceType"
+        },
+        "KeyName": {
+          "Ref": "KeyPairName"
+        },
+        "PropagateTagsToVolumeOnCreation": true,
+        "SecurityGroupIds": [
+          {
+            "Fn::GetAtt": [
+              "sunetprodinfrarke2k8ssgE2CF2403",
+              "GroupId"
+            ]
+          },
+          {
+            "Ref": "ExistingSecurityGroupId"
+          }
+        ],
+        "SubnetId": {
+          "Ref": "PrivateSubnet1"
+        },
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "Name",
+            "Value": "p-up-rke2-10"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": [
+              "",
+              [
+                "Content-Type: multipart/mixed; boundary=\"+AWS+CDK+User+Data+Separator==\"\nMIME-Version: 1.0\n\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+                {
+                  "Fn::Base64": {
+                    "Fn::Sub": "#!/bin/bash -xe\naws s3 cp s3://${BootstrapBucketName}/${BootstrapObjectKey} ./\nchmod +x ./userdata.sh\n./userdata.sh c21aprke010twzj p-up-rke2-10"
+                  }
+                },
+                "\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+                {
+                  "Fn::Base64": "#!/bin/bash -xe\nreboot now"
+                },
+                "\n--+AWS+CDK+User+Data+Separator==--\n"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    "sunetprodinfrarke2rke211sunetprodinfrarke2rke211i7AB3072A": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "BlockDeviceMappings": [
+          {
+            "DeviceName": "/dev/sda1",
+            "Ebs": {
+              "VolumeSize": 1024,
+              "VolumeType": "gp3"
+            }
+          },
+          {
+            "DeviceName": "/dev/sdb",
+            "Ebs": {
+              "VolumeSize": 200,
+              "VolumeType": "gp3"
+            }
+          }
+        ],
+        "IamInstanceProfile": {
+          "Ref": "InstanceProfileName"
+        },
+        "ImageId": {
+          "Ref": "AmiId"
+        },
+        "InstanceType": {
+          "Ref": "WorkerInstanceType"
+        },
+        "KeyName": {
+          "Ref": "KeyPairName"
+        },
+        "PropagateTagsToVolumeOnCreation": true,
+        "SecurityGroupIds": [
+          {
+            "Fn::GetAtt": [
+              "sunetprodinfrarke2k8ssgE2CF2403",
+              "GroupId"
+            ]
+          },
+          {
+            "Ref": "ExistingSecurityGroupId"
+          }
+        ],
+        "SubnetId": {
+          "Ref": "PrivateSubnet2"
+        },
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "Name",
+            "Value": "p-up-rke2-11"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": [
+              "",
+              [
+                "Content-Type: multipart/mixed; boundary=\"+AWS+CDK+User+Data+Separator==\"\nMIME-Version: 1.0\n\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+                {
+                  "Fn::Base64": {
+                    "Fn::Sub": "#!/bin/bash -xe\naws s3 cp s3://${BootstrapBucketName}/${BootstrapObjectKey} ./\nchmod +x ./userdata.sh\n./userdata.sh c21aprke011twzj p-up-rke2-11"
+                  }
+                },
+                "\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+                {
+                  "Fn::Base64": "#!/bin/bash -xe\nreboot now"
+                },
+                "\n--+AWS+CDK+User+Data+Separator==--\n"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    "sunetprodinfrarke2cp0sunetprodinfrarke2cp0i7ACE2968": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "BlockDeviceMappings": [
+          {
+            "DeviceName": "/dev/sda1",
+            "Ebs": {
+              "VolumeSize": 1024,
+              "VolumeType": "gp3"
+            }
+          },
+          {
+            "DeviceName": "/dev/sdb",
+            "Ebs": {
+              "VolumeSize": 200,
+              "VolumeType": "gp3"
+            }
+          }
+        ],
+        "IamInstanceProfile": {
+          "Ref": "InstanceProfileName"
+        },
+        "ImageId": {
+          "Ref": "AmiId"
+        },
+        "InstanceType": {
+          "Ref": "ControlPlaneInstanceType"
+        },
+        "KeyName": {
+          "Ref": "KeyPairName"
+        },
+        "PropagateTagsToVolumeOnCreation": true,
+        "SecurityGroupIds": [
+          {
+            "Fn::GetAtt": [
+              "sunetprodinfrarke2k8ssgE2CF2403",
+              "GroupId"
+            ]
+          },
+          {
+            "Ref": "ExistingSecurityGroupId"
+          }
+        ],
+        "SubnetId": {
+          "Ref": "PrivateSubnet2"
+        },
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "Name",
+            "Value": "p-up-cp-0"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": [
+              "",
+              [
+                "Content-Type: multipart/mixed; boundary=\"+AWS+CDK+User+Data+Separator==\"\nMIME-Version: 1.0\n\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+                {
+                  "Fn::Base64": {
+                    "Fn::Sub": "#!/bin/bash -xe\naws s3 cp s3://${BootstrapBucketName}/${BootstrapObjectKey} ./\nchmod +x ./userdata.sh\n./userdata.sh c21apxcp000twzj p-up-cp-0"
+                  }
+                },
+                "\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+                {
+                  "Fn::Base64": "#!/bin/bash -xe\nreboot now"
+                },
+                "\n--+AWS+CDK+User+Data+Separator==--\n"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    "sunetprodinfrarke2cp1sunetprodinfrarke2cp1i1A79DED0": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "BlockDeviceMappings": [
+          {
+            "DeviceName": "/dev/sda1",
+            "Ebs": {
+              "VolumeSize": 1024,
+              "VolumeType": "gp3"
+            }
+          },
+          {
+            "DeviceName": "/dev/sdb",
+            "Ebs": {
+              "VolumeSize": 200,
+              "VolumeType": "gp3"
+            }
+          }
+        ],
+        "IamInstanceProfile": {
+          "Ref": "InstanceProfileName"
+        },
+        "ImageId": {
+          "Ref": "AmiId"
+        },
+        "InstanceType": {
+          "Ref": "ControlPlaneInstanceType"
+        },
+        "KeyName": {
+          "Ref": "KeyPairName"
+        },
+        "PropagateTagsToVolumeOnCreation": true,
+        "SecurityGroupIds": [
+          {
+            "Fn::GetAtt": [
+              "sunetprodinfrarke2k8ssgE2CF2403",
+              "GroupId"
+            ]
+          },
+          {
+            "Ref": "ExistingSecurityGroupId"
+          }
+        ],
+        "SubnetId": {
+          "Ref": "PrivateSubnet1"
+        },
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "Name",
+            "Value": "p-up-cp-1"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": [
+              "",
+              [
+                "Content-Type: multipart/mixed; boundary=\"+AWS+CDK+User+Data+Separator==\"\nMIME-Version: 1.0\n\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+                {
+                  "Fn::Base64": {
+                    "Fn::Sub": "#!/bin/bash -xe\naws s3 cp s3://${BootstrapBucketName}/${BootstrapObjectKey} ./\nchmod +x ./userdata.sh\n./userdata.sh c21apxcp001twzj p-up-cp-1"
+                  }
+                },
+                "\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+                {
+                  "Fn::Base64": "#!/bin/bash -xe\nreboot now"
+                },
+                "\n--+AWS+CDK+User+Data+Separator==--\n"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    "sunetprodinfrarke2cp2sunetprodinfrarke2cp2i1D416662": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "BlockDeviceMappings": [
+          {
+            "DeviceName": "/dev/sda1",
+            "Ebs": {
+              "VolumeSize": 1024,
+              "VolumeType": "gp3"
+            }
+          },
+          {
+            "DeviceName": "/dev/sdb",
+            "Ebs": {
+              "VolumeSize": 200,
+              "VolumeType": "gp3"
+            }
+          }
+        ],
+        "IamInstanceProfile": {
+          "Ref": "InstanceProfileName"
+        },
+        "ImageId": {
+          "Ref": "AmiId"
+        },
+        "InstanceType": {
+          "Ref": "ControlPlaneInstanceType"
+        },
+        "KeyName": {
+          "Ref": "KeyPairName"
+        },
+        "PropagateTagsToVolumeOnCreation": true,
+        "SecurityGroupIds": [
+          {
+            "Fn::GetAtt": [
+              "sunetprodinfrarke2k8ssgE2CF2403",
+              "GroupId"
+            ]
+          },
+          {
+            "Ref": "ExistingSecurityGroupId"
+          }
+        ],
+        "SubnetId": {
+          "Ref": "PrivateSubnet2"
+        },
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "Name",
+            "Value": "p-up-cp-2"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": [
+              "",
+              [
+                "Content-Type: multipart/mixed; boundary=\"+AWS+CDK+User+Data+Separator==\"\nMIME-Version: 1.0\n\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+                {
+                  "Fn::Base64": {
+                    "Fn::Sub": "#!/bin/bash -xe\naws s3 cp s3://${BootstrapBucketName}/${BootstrapObjectKey} ./\nchmod +x ./userdata.sh\n./userdata.sh c21apxcp002twzj p-up-cp-2"
+                  }
+                },
+                "\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+                {
+                  "Fn::Base64": "#!/bin/bash -xe\nreboot now"
+                },
+                "\n--+AWS+CDK+User+Data+Separator==--\n"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    "sunetprodinfrarke2es0sunetprodinfrarke2es0i02197C63": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "BlockDeviceMappings": [
+          {
+            "DeviceName": "/dev/sda1",
+            "Ebs": {
+              "VolumeSize": 1024,
+              "VolumeType": "gp3"
+            }
+          },
+          {
+            "DeviceName": "/dev/sdb",
+            "Ebs": {
+              "VolumeSize": 200,
+              "VolumeType": "gp3"
+            }
+          }
+        ],
+        "IamInstanceProfile": {
+          "Ref": "InstanceProfileName"
+        },
+        "ImageId": {
+          "Ref": "AmiId"
+        },
+        "InstanceType": {
+          "Ref": "SearchInstanceType"
+        },
+        "KeyName": {
+          "Ref": "KeyPairName"
+        },
+        "PropagateTagsToVolumeOnCreation": true,
+        "SecurityGroupIds": [
+          {
+            "Fn::GetAtt": [
+              "sunetprodinfrarke2k8ssgE2CF2403",
+              "GroupId"
+            ]
+          },
+          {
+            "Ref": "ExistingSecurityGroupId"
+          }
+        ],
+        "SubnetId": {
+          "Ref": "PrivateSubnet1"
+        },
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "Name",
+            "Value": "p-up-es-0"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": [
+              "",
+              [
+                "Content-Type: multipart/mixed; boundary=\"+AWS+CDK+User+Data+Separator==\"\nMIME-Version: 1.0\n\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+                {
+                  "Fn::Base64": {
+                    "Fn::Sub": "#!/bin/bash -xe\naws s3 cp s3://${BootstrapBucketName}/${BootstrapObjectKey} ./\nchmod +x ./userdata.sh\n./userdata.sh c21apxes000twzj p-up-es-0"
+                  }
+                },
+                "\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+                {
+                  "Fn::Base64": "#!/bin/bash -xe\nreboot now"
+                },
+                "\n--+AWS+CDK+User+Data+Separator==--\n"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    "sunetprodinfrarke2es1sunetprodinfrarke2es1i8DD126AC": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "BlockDeviceMappings": [
+          {
+            "DeviceName": "/dev/sda1",
+            "Ebs": {
+              "VolumeSize": 1024,
+              "VolumeType": "gp3"
+            }
+          },
+          {
+            "DeviceName": "/dev/sdb",
+            "Ebs": {
+              "VolumeSize": 200,
+              "VolumeType": "gp3"
+            }
+          }
+        ],
+        "IamInstanceProfile": {
+          "Ref": "InstanceProfileName"
+        },
+        "ImageId": {
+          "Ref": "AmiId"
+        },
+        "InstanceType": {
+          "Ref": "SearchInstanceType"
+        },
+        "KeyName": {
+          "Ref": "KeyPairName"
+        },
+        "PropagateTagsToVolumeOnCreation": true,
+        "SecurityGroupIds": [
+          {
+            "Fn::GetAtt": [
+              "sunetprodinfrarke2k8ssgE2CF2403",
+              "GroupId"
+            ]
+          },
+          {
+            "Ref": "ExistingSecurityGroupId"
+          }
+        ],
+        "SubnetId": {
+          "Ref": "PrivateSubnet2"
+        },
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "Name",
+            "Value": "p-up-es-1"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": [
+              "",
+              [
+                "Content-Type: multipart/mixed; boundary=\"+AWS+CDK+User+Data+Separator==\"\nMIME-Version: 1.0\n\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+                {
+                  "Fn::Base64": {
+                    "Fn::Sub": "#!/bin/bash -xe\naws s3 cp s3://${BootstrapBucketName}/${BootstrapObjectKey} ./\nchmod +x ./userdata.sh\n./userdata.sh c21apxes001twzj p-up-es-1"
+                  }
+                },
+                "\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+                {
+                  "Fn::Base64": "#!/bin/bash -xe\nreboot now"
+                },
+                "\n--+AWS+CDK+User+Data+Separator==--\n"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    "sunetprodinfrarke2es2sunetprodinfrarke2es2i86F37ABB": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "BlockDeviceMappings": [
+          {
+            "DeviceName": "/dev/sda1",
+            "Ebs": {
+              "VolumeSize": 1024,
+              "VolumeType": "gp3"
+            }
+          },
+          {
+            "DeviceName": "/dev/sdb",
+            "Ebs": {
+              "VolumeSize": 200,
+              "VolumeType": "gp3"
+            }
+          }
+        ],
+        "IamInstanceProfile": {
+          "Ref": "InstanceProfileName"
+        },
+        "ImageId": {
+          "Ref": "AmiId"
+        },
+        "InstanceType": {
+          "Ref": "SearchInstanceType"
+        },
+        "KeyName": {
+          "Ref": "KeyPairName"
+        },
+        "PropagateTagsToVolumeOnCreation": true,
+        "SecurityGroupIds": [
+          {
+            "Fn::GetAtt": [
+              "sunetprodinfrarke2k8ssgE2CF2403",
+              "GroupId"
+            ]
+          },
+          {
+            "Ref": "ExistingSecurityGroupId"
+          }
+        ],
+        "SubnetId": {
+          "Ref": "PrivateSubnet2"
+        },
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "Name",
+            "Value": "p-up-es-2"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": [
+              "",
+              [
+                "Content-Type: multipart/mixed; boundary=\"+AWS+CDK+User+Data+Separator==\"\nMIME-Version: 1.0\n\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+                {
+                  "Fn::Base64": {
+                    "Fn::Sub": "#!/bin/bash -xe\naws s3 cp s3://${BootstrapBucketName}/${BootstrapObjectKey} ./\nchmod +x ./userdata.sh\n./userdata.sh c21apxes002twzj p-up-es-2"
+                  }
+                },
+                "\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+                {
+                  "Fn::Base64": "#!/bin/bash -xe\nreboot now"
+                },
+                "\n--+AWS+CDK+User+Data+Separator==--\n"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    "sunetprodinfrarke2es3sunetprodinfrarke2es3i87E405D8": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "BlockDeviceMappings": [
+          {
+            "DeviceName": "/dev/sda1",
+            "Ebs": {
+              "VolumeSize": 1024,
+              "VolumeType": "gp3"
+            }
+          },
+          {
+            "DeviceName": "/dev/sdb",
+            "Ebs": {
+              "VolumeSize": 200,
+              "VolumeType": "gp3"
+            }
+          }
+        ],
+        "IamInstanceProfile": {
+          "Ref": "InstanceProfileName"
+        },
+        "ImageId": {
+          "Ref": "AmiId"
+        },
+        "InstanceType": {
+          "Ref": "SearchInstanceType"
+        },
+        "KeyName": {
+          "Ref": "KeyPairName"
+        },
+        "PropagateTagsToVolumeOnCreation": true,
+        "SecurityGroupIds": [
+          {
+            "Fn::GetAtt": [
+              "sunetprodinfrarke2k8ssgE2CF2403",
+              "GroupId"
+            ]
+          },
+          {
+            "Ref": "ExistingSecurityGroupId"
+          }
+        ],
+        "SubnetId": {
+          "Ref": "PrivateSubnet1"
+        },
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "Name",
+            "Value": "p-up-es-3"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": [
+              "",
+              [
+                "Content-Type: multipart/mixed; boundary=\"+AWS+CDK+User+Data+Separator==\"\nMIME-Version: 1.0\n\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+                {
+                  "Fn::Base64": {
+                    "Fn::Sub": "#!/bin/bash -xe\naws s3 cp s3://${BootstrapBucketName}/${BootstrapObjectKey} ./\nchmod +x ./userdata.sh\n./userdata.sh c21apxes003twzj p-up-es-3"
+                  }
+                },
+                "\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+                {
+                  "Fn::Base64": "#!/bin/bash -xe\nreboot now"
+                },
+                "\n--+AWS+CDK+User+Data+Separator==--\n"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    "sunetprodinfrarke2rancher0sunetprodinfrarke2rancher0i77EB57BF": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "BlockDeviceMappings": [
+          {
+            "DeviceName": "/dev/sda1",
+            "Ebs": {
+              "VolumeSize": 1024,
+              "VolumeType": "gp3"
+            }
+          },
+          {
+            "DeviceName": "/dev/sdb",
+            "Ebs": {
+              "VolumeSize": 200,
+              "VolumeType": "gp3"
+            }
+          }
+        ],
+        "IamInstanceProfile": {
+          "Ref": "InstanceProfileName"
+        },
+        "ImageId": {
+          "Ref": "AmiId"
+        },
+        "InstanceType": {
+          "Ref": "ControlPlaneInstanceType"
+        },
+        "KeyName": {
+          "Ref": "KeyPairName"
+        },
+        "PropagateTagsToVolumeOnCreation": true,
+        "SecurityGroupIds": [
+          {
+            "Fn::GetAtt": [
+              "sunetprodinfrarke2k8ssgE2CF2403",
+              "GroupId"
+            ]
+          },
+          {
+            "Ref": "ExistingSecurityGroupId"
+          }
+        ],
+        "SubnetId": {
+          "Ref": "PrivateSubnet2"
+        },
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "Name",
+            "Value": "p-up-rancher-0"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": [
+              "",
+              [
+                "Content-Type: multipart/mixed; boundary=\"+AWS+CDK+User+Data+Separator==\"\nMIME-Version: 1.0\n\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+                {
+                  "Fn::Base64": {
+                    "Fn::Sub": "#!/bin/bash -xe\naws s3 cp s3://${BootstrapBucketName}/${BootstrapObjectKey} ./\nchmod +x ./userdata.sh\n./userdata.sh c21apran000twzj p-up-rancher-0"
+                  }
+                },
+                "\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+                {
+                  "Fn::Base64": "#!/bin/bash -xe\nreboot now"
+                },
+                "\n--+AWS+CDK+User+Data+Separator==--\n"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    "sunetprodinfrarke2rancher1sunetprodinfrarke2rancher1iC0F414F9": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "BlockDeviceMappings": [
+          {
+            "DeviceName": "/dev/sda1",
+            "Ebs": {
+              "VolumeSize": 1024,
+              "VolumeType": "gp3"
+            }
+          },
+          {
+            "DeviceName": "/dev/sdb",
+            "Ebs": {
+              "VolumeSize": 200,
+              "VolumeType": "gp3"
+            }
+          }
+        ],
+        "IamInstanceProfile": {
+          "Ref": "InstanceProfileName"
+        },
+        "ImageId": {
+          "Ref": "AmiId"
+        },
+        "InstanceType": {
+          "Ref": "ControlPlaneInstanceType"
+        },
+        "KeyName": {
+          "Ref": "KeyPairName"
+        },
+        "PropagateTagsToVolumeOnCreation": true,
+        "SecurityGroupIds": [
+          {
+            "Fn::GetAtt": [
+              "sunetprodinfrarke2k8ssgE2CF2403",
+              "GroupId"
+            ]
+          },
+          {
+            "Ref": "ExistingSecurityGroupId"
+          }
+        ],
+        "SubnetId": {
+          "Ref": "PrivateSubnet2"
+        },
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "Name",
+            "Value": "p-up-rancher-1"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": [
+              "",
+              [
+                "Content-Type: multipart/mixed; boundary=\"+AWS+CDK+User+Data+Separator==\"\nMIME-Version: 1.0\n\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+                {
+                  "Fn::Base64": {
+                    "Fn::Sub": "#!/bin/bash -xe\naws s3 cp s3://${BootstrapBucketName}/${BootstrapObjectKey} ./\nchmod +x ./userdata.sh\n./userdata.sh c21apran001twzj p-up-rancher-1"
+                  }
+                },
+                "\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+                {
+                  "Fn::Base64": "#!/bin/bash -xe\nreboot now"
+                },
+                "\n--+AWS+CDK+User+Data+Separator==--\n"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    "sunetprodinfrarke2rancher2sunetprodinfrarke2rancher2i2E9A3ED1": {
+      "Type": "AWS::EC2::Instance",
+      "Properties": {
+        "BlockDeviceMappings": [
+          {
+            "DeviceName": "/dev/sda1",
+            "Ebs": {
+              "VolumeSize": 1024,
+              "VolumeType": "gp3"
+            }
+          },
+          {
+            "DeviceName": "/dev/sdb",
+            "Ebs": {
+              "VolumeSize": 200,
+              "VolumeType": "gp3"
+            }
+          }
+        ],
+        "IamInstanceProfile": {
+          "Ref": "InstanceProfileName"
+        },
+        "ImageId": {
+          "Ref": "AmiId"
+        },
+        "InstanceType": {
+          "Ref": "ControlPlaneInstanceType"
+        },
+        "KeyName": {
+          "Ref": "KeyPairName"
+        },
+        "PropagateTagsToVolumeOnCreation": true,
+        "SecurityGroupIds": [
+          {
+            "Fn::GetAtt": [
+              "sunetprodinfrarke2k8ssgE2CF2403",
+              "GroupId"
+            ]
+          },
+          {
+            "Ref": "ExistingSecurityGroupId"
+          }
+        ],
+        "SubnetId": {
+          "Ref": "PrivateSubnet1"
+        },
+        "Tags": [
+          {
+            "Key": "function",
+            "Value": "rke2"
+          },
+          {
+            "Key": "funding",
+            "Value": "ndoc"
+          },
+          {
+            "Key": "Name",
+            "Value": "p-up-rancher-2"
+          },
+          {
+            "Key": "task_order",
+            "Value": "5"
+          },
+          {
+            "Key": "type",
+            "Value": "rke2_rancher"
+          }
+        ],
+        "UserData": {
+          "Fn::Base64": {
+            "Fn::Join": [
+              "",
+              [
+                "Content-Type: multipart/mixed; boundary=\"+AWS+CDK+User+Data+Separator==\"\nMIME-Version: 1.0\n\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+                {
+                  "Fn::Base64": {
+                    "Fn::Sub": "#!/bin/bash -xe\naws s3 cp s3://${BootstrapBucketName}/${BootstrapObjectKey} ./\nchmod +x ./userdata.sh\n./userdata.sh c21apran002twzj p-up-rancher-2"
+                  }
+                },
+                "\n--+AWS+CDK+User+Data+Separator==\nContent-Type: text/x-shellscript; charset=\"utf-8\"\nContent-Transfer-Encoding: base64\n\n",
+                {
+                  "Fn::Base64": "#!/bin/bash -xe\nreboot now"
+                },
+                "\n--+AWS+CDK+User+Data+Separator==--\n"
+              ]
+            ]
+          }
+        }
+      }
+    }
+  }
+}

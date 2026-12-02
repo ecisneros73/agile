@@ -1,0 +1,82 @@
+[
+  {
+    "ParameterKey": "VpcId",
+    "ParameterValue": "REPLACE_ME"
+  },
+  {
+    "ParameterKey": "PrivateSubnet1",
+    "ParameterValue": "REPLACE_ME"
+  },
+  {
+    "ParameterKey": "PrivateSubnet2",
+    "ParameterValue": "REPLACE_ME"
+  },
+  {
+    "ParameterKey": "ExistingSecurityGroupId",
+    "ParameterValue": "REPLACE_ME"
+  },
+  {
+    "ParameterKey": "VpcCidr",
+    "ParameterValue": "REPLACE_ME"
+  },
+  {
+    "ParameterKey": "AmiId",
+    "ParameterValue": "REPLACE_ME"
+  },
+  {
+    "ParameterKey": "KeyPairName",
+    "ParameterValue": "REPLACE_ME"
+  },
+  {
+    "ParameterKey": "InstanceProfileName",
+    "ParameterValue": "REPLACE_ME"
+  },
+  {
+    "ParameterKey": "InstanceRoleName",
+    "ParameterValue": "REPLACE_ME"
+  },
+  {
+    "ParameterKey": "CertificateArn",
+    "ParameterValue": "REPLACE_ME"
+  },
+  {
+    "ParameterKey": "PipelineBucketName",
+    "ParameterValue": "REPLACE_ME"
+  },
+  {
+    "ParameterKey": "BootstrapBucketName",
+    "ParameterValue": "REPLACE_ME"
+  },
+  {
+    "ParameterKey": "BootstrapObjectKey",
+    "ParameterValue": "userdata.sh"
+  },
+  {
+    "ParameterKey": "RancherHostname",
+    "ParameterValue": "REPLACE_ME"
+  },
+  {
+    "ParameterKey": "WorkerInstanceType",
+    "ParameterValue": "m8i.8xlarge"
+  },
+  {
+    "ParameterKey": "ControlPlaneInstanceType",
+    "ParameterValue": "c7i.2xlarge"
+  },
+  {
+    "ParameterKey": "SearchInstanceType",
+    "ParameterValue": "i3en.2xlarge"
+  },
+  {
+    "ParameterKey": "AlbName",
+    "ParameterValue": "sunetprod-infrarke2alb-alb"
+  },
+  {
+    "ParameterKey": "NodeSecurityGroupName",
+    "ParameterValue": "Kubernettes Security Group"
+  },
+  {
+    "ParameterKey": "AdminCidr",
+    "ParameterValue": "REPLACE_ME"
+  }
+]
