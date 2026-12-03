@@ -1,0 +1,430 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "ELB resources (ALB, internal NLB, service NLB) extracted from SuNetProdStack",
+  "Parameters": {
+    "VpcId": {
+      "Type": "AWS::EC2::VPC::Id",
+      "Description": "VPC where the load balancers and target groups live"
+    },
+    "SubnetId1": {
+      "Type": "AWS::EC2::Subnet::Id",
+      "Description": "First subnet for the load balancers (e.g. AZ a)"
+    },
+    "SubnetId2": {
+      "Type": "AWS::EC2::Subnet::Id",
+      "Description": "Second subnet for the load balancers (e.g. AZ b)"
+    },
+    "K8sSecurityGroupId": {
+      "Type": "AWS::EC2::SecurityGroup::Id",
+      "Description": "Security group attached to the k8s nodes, used by the internal NLB"
+    },
+    "SsmParameterValuerke2certarnC96584B6F00A464EAD1953AFF4B05118Parameter": {
+      "Type": "AWS::SSM::Parameter::Value<String>",
+      "Default": "rke2_cert_arn"
+    },
+    "Rke2Instance0Id": { "Type": "AWS::EC2::Instance::Id" },
+    "Rke2Instance1Id": { "Type": "AWS::EC2::Instance::Id" },
+    "Rke2Instance2Id": { "Type": "AWS::EC2::Instance::Id" },
+    "Rke2Instance3Id": { "Type": "AWS::EC2::Instance::Id" },
+    "Rke2Instance4Id": { "Type": "AWS::EC2::Instance::Id" },
+    "Rke2Instance5Id": { "Type": "AWS::EC2::Instance::Id" },
+    "Rke2Instance6Id": { "Type": "AWS::EC2::Instance::Id" },
+    "Rke2Instance7Id": { "Type": "AWS::EC2::Instance::Id" },
+    "Rke2Instance8Id": { "Type": "AWS::EC2::Instance::Id" },
+    "Rke2Instance9Id": { "Type": "AWS::EC2::Instance::Id" },
+    "Rke2Instance10Id": { "Type": "AWS::EC2::Instance::Id" },
+    "Rke2Instance11Id": { "Type": "AWS::EC2::Instance::Id" },
+    "EsInstance0Id": { "Type": "AWS::EC2::Instance::Id" },
+    "EsInstance1Id": { "Type": "AWS::EC2::Instance::Id" },
+    "EsInstance2Id": { "Type": "AWS::EC2::Instance::Id" },
+    "EsInstance3Id": { "Type": "AWS::EC2::Instance::Id" },
+    "RancherInstance0Id": { "Type": "AWS::EC2::Instance::Id" },
+    "RancherInstance1Id": { "Type": "AWS::EC2::Instance::Id" },
+    "RancherInstance2Id": { "Type": "AWS::EC2::Instance::Id" },
+    "CpInstance0Id": { "Type": "AWS::EC2::Instance::Id" },
+    "CpInstance1Id": { "Type": "AWS::EC2::Instance::Id" },
+    "CpInstance2Id": { "Type": "AWS::EC2::Instance::Id" }
+  },
+  "Resources": {
+    "AlbSecurityGroup": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Properties": {
+        "GroupDescription": "sunetprod-infrarke2alb-alb-sg",
+        "SecurityGroupEgress": [
+          { "CidrIp": "0.0.0.0/0", "Description": "Allow all outbound traffic by default", "IpProtocol": "-1" }
+        ],
+        "SecurityGroupIngress": [
+          { "CidrIp": "0.0.0.0/0", "Description": "Allow HTTPS", "FromPort": 443, "IpProtocol": "tcp", "ToPort": 443 },
+          { "CidrIp": "0.0.0.0/0", "Description": "Allow from anyone on port 80", "FromPort": 80, "IpProtocol": "tcp", "ToPort": 80 }
+        ],
+        "Tags": [
+          { "Key": "function", "Value": "rke2" },
+          { "Key": "funding", "Value": "ndoc" },
+          { "Key": "task_order", "Value": "5" },
+          { "Key": "type", "Value": "rke2_rancher" }
+        ],
+        "VpcId": { "Ref": "VpcId" }
+      }
+    },
+    "Alb": {
+      "Type": "AWS::ElasticLoadBalancingV2::LoadBalancer",
+      "Properties": {
+        "LoadBalancerAttributes": [ { "Key": "deletion_protection.enabled", "Value": "false" } ],
+        "Name": "sunetprod-infrarke2alb-alb",
+        "Scheme": "internal",
+        "SecurityGroups": [ { "Fn::GetAtt": ["AlbSecurityGroup", "GroupId"] } ],
+        "Subnets": [ { "Ref": "SubnetId1" }, { "Ref": "SubnetId2" } ],
+        "Tags": [
+          { "Key": "function", "Value": "rke2" },
+          { "Key": "funding", "Value": "ndoc" },
+          { "Key": "task_order", "Value": "5" },
+          { "Key": "type", "Value": "rke2_rancher" }
+        ],
+        "Type": "application"
+      }
+    },
+    "AlbTargetGroupInstanceGroup": {
+      "Type": "AWS::ElasticLoadBalancingV2::TargetGroup",
+      "Properties": {
+        "HealthCheckIntervalSeconds": 30,
+        "HealthCheckPath": "/ping",
+        "HealthCheckPort": "traffic-port",
+        "HealthCheckProtocol": "HTTPS",
+        "HealthCheckTimeoutSeconds": 5,
+        "HealthyThresholdCount": 5,
+        "Matcher": { "HttpCode": "200,403,404" },
+        "Port": 443,
+        "Protocol": "HTTPS",
+        "Tags": [
+          { "Key": "function", "Value": "rke2" },
+          { "Key": "funding", "Value": "ndoc" },
+          { "Key": "task_order", "Value": "5" },
+          { "Key": "type", "Value": "rke2_rancher" }
+        ],
+        "TargetGroupAttributes": [ { "Key": "stickiness.enabled", "Value": "false" } ],
+        "TargetType": "instance",
+        "Targets": [
+          { "Id": { "Ref": "Rke2Instance0Id" }, "Port": 443 },
+          { "Id": { "Ref": "Rke2Instance1Id" }, "Port": 443 },
+          { "Id": { "Ref": "Rke2Instance2Id" }, "Port": 443 },
+          { "Id": { "Ref": "Rke2Instance3Id" }, "Port": 443 },
+          { "Id": { "Ref": "Rke2Instance4Id" }, "Port": 443 },
+          { "Id": { "Ref": "Rke2Instance5Id" }, "Port": 443 },
+          { "Id": { "Ref": "Rke2Instance6Id" }, "Port": 443 },
+          { "Id": { "Ref": "Rke2Instance7Id" }, "Port": 443 },
+          { "Id": { "Ref": "Rke2Instance8Id" }, "Port": 443 },
+          { "Id": { "Ref": "Rke2Instance9Id" }, "Port": 443 },
+          { "Id": { "Ref": "Rke2Instance10Id" }, "Port": 443 },
+          { "Id": { "Ref": "Rke2Instance11Id" }, "Port": 443 },
+          { "Id": { "Ref": "EsInstance0Id" }, "Port": 443 },
+          { "Id": { "Ref": "EsInstance1Id" }, "Port": 443 },
+          { "Id": { "Ref": "EsInstance2Id" }, "Port": 443 },
+          { "Id": { "Ref": "EsInstance3Id" }, "Port": 443 }
+        ],
+        "VpcId": { "Ref": "VpcId" }
+      }
+    },
+    "AlbRancherTargetGroupInstanceGroup": {
+      "Type": "AWS::ElasticLoadBalancingV2::TargetGroup",
+      "Properties": {
+        "HealthCheckIntervalSeconds": 30,
+        "HealthCheckPath": "/ping",
+        "HealthCheckPort": "traffic-port",
+        "HealthCheckProtocol": "HTTPS",
+        "HealthCheckTimeoutSeconds": 5,
+        "HealthyThresholdCount": 5,
+        "Matcher": { "HttpCode": "200,403,404" },
+        "Port": 443,
+        "Protocol": "HTTPS",
+        "Tags": [
+          { "Key": "function", "Value": "rke2" },
+          { "Key": "funding", "Value": "ndoc" },
+          { "Key": "task_order", "Value": "5" },
+          { "Key": "type", "Value": "rke2_rancher" }
+        ],
+        "TargetGroupAttributes": [ { "Key": "stickiness.enabled", "Value": "false" } ],
+        "TargetType": "instance",
+        "Targets": [
+          { "Id": { "Ref": "RancherInstance0Id" }, "Port": 443 },
+          { "Id": { "Ref": "RancherInstance1Id" }, "Port": 443 },
+          { "Id": { "Ref": "RancherInstance2Id" }, "Port": 443 }
+        ],
+        "VpcId": { "Ref": "VpcId" }
+      }
+    },
+    "AlbListener443": {
+      "Type": "AWS::ElasticLoadBalancingV2::Listener",
+      "Properties": {
+        "Certificates": [ { "CertificateArn": { "Ref": "SsmParameterValuerke2certarnC96584B6F00A464EAD1953AFF4B05118Parameter" } } ],
+        "DefaultActions": [ { "TargetGroupArn": { "Ref": "AlbRancherTargetGroupInstanceGroup" }, "Type": "forward" } ],
+        "LoadBalancerArn": { "Ref": "Alb" },
+        "Port": 443,
+        "Protocol": "HTTPS",
+        "SslPolicy": "ELBSecurityPolicy-TLS13-1-2-FIPS-2023-04",
+        "Tags": [
+          { "Key": "function", "Value": "rke2" },
+          { "Key": "funding", "Value": "ndoc" },
+          { "Key": "task_order", "Value": "5" },
+          { "Key": "type", "Value": "rke2_rancher" }
+        ]
+      }
+    },
+    "AlbListenerRedirect80To443": {
+      "Type": "AWS::ElasticLoadBalancingV2::Listener",
+      "Properties": {
+        "DefaultActions": [ { "RedirectConfig": { "Port": "443", "Protocol": "HTTPS", "StatusCode": "HTTP_301" }, "Type": "redirect" } ],
+        "LoadBalancerArn": { "Ref": "Alb" },
+        "Port": 80,
+        "Protocol": "HTTP",
+        "Tags": [
+          { "Key": "function", "Value": "rke2" },
+          { "Key": "funding", "Value": "ndoc" },
+          { "Key": "task_order", "Value": "5" },
+          { "Key": "type", "Value": "rke2_rancher" }
+        ]
+      }
+    },
+    "AlbListenerRuleRancherHost": {
+      "Type": "AWS::ElasticLoadBalancingV2::ListenerRule",
+      "Properties": {
+        "Actions": [ { "TargetGroupArn": { "Ref": "AlbRancherTargetGroupInstanceGroup" }, "Type": "forward" } ],
+        "Conditions": [ { "Field": "host-header", "HostHeaderConfig": { "Values": ["rancher.apps.xyz.abc"] } } ],
+        "ListenerArn": { "Ref": "AlbListener443" },
+        "Priority": 10,
+        "Tags": [
+          { "Key": "function", "Value": "rke2" },
+          { "Key": "funding", "Value": "ndoc" },
+          { "Key": "task_order", "Value": "5" },
+          { "Key": "type", "Value": "rke2_rancher" }
+        ]
+      }
+    },
+    "Nlb": {
+      "Type": "AWS::ElasticLoadBalancingV2::LoadBalancer",
+      "Properties": {
+        "LoadBalancerAttributes": [ { "Key": "deletion_protection.enabled", "Value": "true" } ],
+        "Scheme": "internal",
+        "SecurityGroups": [ { "Ref": "K8sSecurityGroupId" } ],
+        "Subnets": [ { "Ref": "SubnetId1" }, { "Ref": "SubnetId2" } ],
+        "Tags": [
+          { "Key": "function", "Value": "rke2" },
+          { "Key": "funding", "Value": "ndoc" },
+          { "Key": "task_order", "Value": "5" },
+          { "Key": "type", "Value": "rke2_rancher" }
+        ],
+        "Type": "network"
+      }
+    },
+    "NlbTargetGroup6443": {
+      "Type": "AWS::ElasticLoadBalancingV2::TargetGroup",
+      "Properties": {
+        "Port": 6443,
+        "Protocol": "TCP",
+        "Tags": [
+          { "Key": "function", "Value": "rke2" },
+          { "Key": "funding", "Value": "ndoc" },
+          { "Key": "task_order", "Value": "5" },
+          { "Key": "type", "Value": "rke2_rancher" }
+        ],
+        "TargetType": "instance",
+        "Targets": [
+          { "Id": { "Ref": "CpInstance0Id" }, "Port": 6443 },
+          { "Id": { "Ref": "CpInstance1Id" }, "Port": 6443 },
+          { "Id": { "Ref": "CpInstance2Id" }, "Port": 6443 }
+        ],
+        "VpcId": { "Ref": "VpcId" }
+      }
+    },
+    "NlbTargetGroup9345": {
+      "Type": "AWS::ElasticLoadBalancingV2::TargetGroup",
+      "Properties": {
+        "Port": 9345,
+        "Protocol": "TCP",
+        "Tags": [
+          { "Key": "function", "Value": "rke2" },
+          { "Key": "funding", "Value": "ndoc" },
+          { "Key": "task_order", "Value": "5" },
+          { "Key": "type", "Value": "rke2_rancher" }
+        ],
+        "TargetType": "instance",
+        "Targets": [
+          { "Id": { "Ref": "CpInstance0Id" }, "Port": 9345 },
+          { "Id": { "Ref": "CpInstance1Id" }, "Port": 9345 },
+          { "Id": { "Ref": "CpInstance2Id" }, "Port": 9345 }
+        ],
+        "VpcId": { "Ref": "VpcId" }
+      }
+    },
+    "NlbRancherTargetGroup6443": {
+      "Type": "AWS::ElasticLoadBalancingV2::TargetGroup",
+      "Properties": {
+        "Port": 6443,
+        "Protocol": "TCP",
+        "Tags": [
+          { "Key": "function", "Value": "rke2" },
+          { "Key": "funding", "Value": "ndoc" },
+          { "Key": "task_order", "Value": "5" },
+          { "Key": "type", "Value": "rke2_rancher" }
+        ],
+        "TargetType": "instance",
+        "Targets": [
+          { "Id": { "Ref": "RancherInstance0Id" }, "Port": 6443 },
+          { "Id": { "Ref": "RancherInstance1Id" }, "Port": 6443 },
+          { "Id": { "Ref": "RancherInstance2Id" }, "Port": 6443 }
+        ],
+        "VpcId": { "Ref": "VpcId" }
+      }
+    },
+    "NlbRancherTargetGroup9345": {
+      "Type": "AWS::ElasticLoadBalancingV2::TargetGroup",
+      "Properties": {
+        "Port": 9345,
+        "Protocol": "TCP",
+        "Tags": [
+          { "Key": "function", "Value": "rke2" },
+          { "Key": "funding", "Value": "ndoc" },
+          { "Key": "task_order", "Value": "5" },
+          { "Key": "type", "Value": "rke2_rancher" }
+        ],
+        "TargetType": "instance",
+        "Targets": [
+          { "Id": { "Ref": "RancherInstance0Id" }, "Port": 9345 },
+          { "Id": { "Ref": "RancherInstance1Id" }, "Port": 9345 },
+          { "Id": { "Ref": "RancherInstance2Id" }, "Port": 9345 }
+        ],
+        "VpcId": { "Ref": "VpcId" }
+      }
+    },
+    "NlbListener443": {
+      "Type": "AWS::ElasticLoadBalancingV2::Listener",
+      "Properties": {
+        "DefaultActions": [ { "TargetGroupArn": { "Ref": "NlbTargetGroup6443" }, "Type": "forward" } ],
+        "LoadBalancerArn": { "Ref": "Nlb" },
+        "Port": 443,
+        "Protocol": "TCP",
+        "Tags": [
+          { "Key": "function", "Value": "rke2" },
+          { "Key": "funding", "Value": "ndoc" },
+          { "Key": "task_order", "Value": "5" },
+          { "Key": "type", "Value": "rke2_rancher" }
+        ]
+      }
+    },
+    "NlbListener9345": {
+      "Type": "AWS::ElasticLoadBalancingV2::Listener",
+      "Properties": {
+        "DefaultActions": [ { "TargetGroupArn": { "Ref": "NlbTargetGroup9345" }, "Type": "forward" } ],
+        "LoadBalancerArn": { "Ref": "Nlb" },
+        "Port": 9345,
+        "Protocol": "TCP",
+        "Tags": [
+          { "Key": "function", "Value": "rke2" },
+          { "Key": "funding", "Value": "ndoc" },
+          { "Key": "task_order", "Value": "5" },
+          { "Key": "type", "Value": "rke2_rancher" }
+        ]
+      }
+    },
+    "NlbListener4443": {
+      "Type": "AWS::ElasticLoadBalancingV2::Listener",
+      "Properties": {
+        "DefaultActions": [ { "TargetGroupArn": { "Ref": "NlbRancherTargetGroup6443" }, "Type": "forward" } ],
+        "LoadBalancerArn": { "Ref": "Nlb" },
+        "Port": 4443,
+        "Protocol": "TCP",
+        "Tags": [
+          { "Key": "function", "Value": "rke2" },
+          { "Key": "funding", "Value": "ndoc" },
+          { "Key": "task_order", "Value": "5" },
+          { "Key": "type", "Value": "rke2_rancher" }
+        ]
+      }
+    },
+    "NlbListener49345": {
+      "Type": "AWS::ElasticLoadBalancingV2::Listener",
+      "Properties": {
+        "DefaultActions": [ { "TargetGroupArn": { "Ref": "NlbRancherTargetGroup9345" }, "Type": "forward" } ],
+        "LoadBalancerArn": { "Ref": "Nlb" },
+        "Port": 49345,
+        "Protocol": "TCP",
+        "Tags": [
+          { "Key": "function", "Value": "rke2" },
+          { "Key": "funding", "Value": "ndoc" },
+          { "Key": "task_order", "Value": "5" },
+          { "Key": "type", "Value": "rke2_rancher" }
+        ]
+      }
+    },
+    "SvcNlb": {
+      "Type": "AWS::ElasticLoadBalancingV2::LoadBalancer",
+      "Properties": {
+        "LoadBalancerAttributes": [ { "Key": "deletion_protection.enabled", "Value": "true" } ],
+        "Scheme": "internal",
+        "Subnets": [ { "Ref": "SubnetId1" }, { "Ref": "SubnetId2" } ],
+        "Tags": [
+          { "Key": "function", "Value": "rke2" },
+          { "Key": "funding", "Value": "ndoc" },
+          { "Key": "task_order", "Value": "5" },
+          { "Key": "type", "Value": "rke2_rancher" }
+        ],
+        "Type": "network"
+      }
+    },
+    "SvcNlbTargetGroup443": {
+      "Type": "AWS::ElasticLoadBalancingV2::TargetGroup",
+      "Properties": {
+        "Port": 443,
+        "Protocol": "TCP",
+        "Tags": [
+          { "Key": "function", "Value": "rke2" },
+          { "Key": "funding", "Value": "ndoc" },
+          { "Key": "task_order", "Value": "5" },
+          { "Key": "type", "Value": "rke2_rancher" }
+        ],
+        "TargetType": "instance",
+        "Targets": [
+          { "Id": { "Ref": "Rke2Instance0Id" }, "Port": 443 },
+          { "Id": { "Ref": "Rke2Instance1Id" }, "Port": 443 },
+          { "Id": { "Ref": "Rke2Instance2Id" }, "Port": 443 },
+          { "Id": { "Ref": "Rke2Instance3Id" }, "Port": 443 },
+          { "Id": { "Ref": "Rke2Instance4Id" }, "Port": 443 },
+          { "Id": { "Ref": "Rke2Instance5Id" }, "Port": 443 },
+          { "Id": { "Ref": "Rke2Instance6Id" }, "Port": 443 },
+          { "Id": { "Ref": "Rke2Instance7Id" }, "Port": 443 },
+          { "Id": { "Ref": "Rke2Instance8Id" }, "Port": 443 },
+          { "Id": { "Ref": "Rke2Instance9Id" }, "Port": 443 },
+          { "Id": { "Ref": "Rke2Instance10Id" }, "Port": 443 },
+          { "Id": { "Ref": "Rke2Instance11Id" }, "Port": 443 },
+          { "Id": { "Ref": "EsInstance0Id" }, "Port": 443 },
+          { "Id": { "Ref": "EsInstance1Id" }, "Port": 443 },
+          { "Id": { "Ref": "EsInstance2Id" }, "Port": 443 },
+          { "Id": { "Ref": "EsInstance3Id" }, "Port": 443 }
+        ],
+        "VpcId": { "Ref": "VpcId" }
+      }
+    },
+    "SvcNlbListener443": {
+      "Type": "AWS::ElasticLoadBalancingV2::Listener",
+      "Properties": {
+        "DefaultActions": [ { "TargetGroupArn": { "Ref": "SvcNlbTargetGroup443" }, "Type": "forward" } ],
+        "LoadBalancerArn": { "Ref": "SvcNlb" },
+        "Port": 443,
+        "Protocol": "TCP",
+        "Tags": [
+          { "Key": "function", "Value": "rke2" },
+          { "Key": "funding", "Value": "ndoc" },
+          { "Key": "task_order", "Value": "5" },
+          { "Key": "type", "Value": "rke2_rancher" }
+        ]
+      }
+    }
+  },
+  "Outputs": {
+    "AlbDnsName": { "Description": "DNS name of the Application Load Balancer", "Value": { "Fn::GetAtt": ["Alb", "DNSName"] } },
+    "AlbArn": { "Description": "ARN of the Application Load Balancer", "Value": { "Ref": "Alb" } },
+    "NlbDnsName": { "Description": "DNS name of the internal RKE2/Rancher NLB", "Value": { "Fn::GetAtt": ["Nlb", "DNSName"] } },
+    "NlbArn": { "Description": "ARN of the internal RKE2/Rancher NLB", "Value": { "Ref": "Nlb" } },
+    "SvcNlbDnsName": { "Description": "DNS name of the service NLB", "Value": { "Fn::GetAtt": ["SvcNlb", "DNSName"] } },
+    "SvcNlbArn": { "Description": "ARN of the service NLB", "Value": { "Ref": "SvcNlb" } }
+  }
+}

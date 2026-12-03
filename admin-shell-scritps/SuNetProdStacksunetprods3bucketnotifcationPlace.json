@@ -1,0 +1,446 @@
+{
+    "Resources": {
+        "sunetprods3bucketnotifcationlambdastructuredcontentdropoffsunetprods3bucketnotifcationlambdastructuredcontentdropofffServiceRole5B64E0D1": {
+            "Type": "AWS::IAM::Role",
+            "Properties": {
+                "AssumeRolePolicyDocument": {
+                    "Statement": [
+                        {
+                            "Action": "sts:AssumeRole",
+                            "Effect": "Allow",
+                            "Principal": {
+                                "Service": "lambda.amazonaws.com"
+                            }
+                        }
+                    ],
+                    "Version": "2012-10-17"
+                },
+                "ManagedPolicyArns": [
+                    {
+                        "Fn::Join": [
+                            "",
+                            [
+                                "arn:",
+                                {
+                                    "Ref": "AWS::Partition"
+                                },
+                                ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+                            ]
+                        ]
+                    },
+                    {
+                        "Fn::Join": [
+                            "",
+                            [
+                                "arn:",
+                                {
+                                    "Ref": "AWS::Partition"
+                                },
+                                ":iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole"
+                            ]
+                        ]
+                    }
+                ]
+            },
+            "Metadata": {
+                "aws:cdk:path": "SuNetProdStack/sunetprod-s3bucketnotifcation/sunetprod-s3bucketnotifcation-lambda-structured-content-drop-off/sunetprod-s3bucketnotifcation-lambda-structured-content-drop-offf/ServiceRole/Resource"
+            }
+        },
+        "sunetprods3bucketnotifcationlambdastructuredcontentdropoffsunetprods3bucketnotifcationlambdastructuredcontentdropofff2344FEA8": {
+            "Type": "AWS::Lambda::Function",
+            "Properties": {
+                "Code": {
+                    "S3Bucket": "p-up-cdk-01",
+                    "S3Key": "3b080d9e2e8d50d9ca4adc0a6b36863da4d88164873d575205c06cf0eebd947a.zip"
+                },
+                "Description": "Handler for S3 Bucket Events",
+                "Environment": {
+                    "Variables": {
+                        "topics": "1.0.s3events.data",
+                        "brokers": "kafka.svc.xyz.abc:443"
+                    }
+                },
+                "FunctionName": "StructuredContentDropOff",
+                "Handler": "main.lambda_handler",
+                "Role": {
+                    "Fn::GetAtt": [
+                        "sunetprods3bucketnotifcationlambdastructuredcontentdropoffsunetprods3bucketnotifcationlambdastructuredcontentdropofffServiceRole5B64E0D1",
+                        "Arn"
+                    ]
+                },
+                "Runtime": "python3.12",
+                "Timeout": 60,
+                "VpcConfig": {
+                    "SecurityGroupIds": [
+                        "sg-025b1a3df2337621a"
+                    ],
+                    "SubnetIds": [
+                        "subnet-02a923c9a05a9911a",
+                        "subnet-0fa28aec4c22c5ba1"
+                    ]
+                }
+            },
+            "DependsOn": [
+                "sunetprods3bucketnotifcationlambdastructuredcontentdropoffsunetprods3bucketnotifcationlambdastructuredcontentdropofffServiceRole5B64E0D1"
+            ],
+            "Metadata": {
+                "aws:cdk:path": "SuNetProdStack/sunetprod-s3bucketnotifcation/sunetprod-s3bucketnotifcation-lambda-structured-content-drop-off/sunetprod-s3bucketnotifcation-lambda-structured-content-drop-offf/Resource",
+                "aws:asset:path": "asset.3b080d9e2e8d50d9ca4adc0a6b36863da4d88164873d575205c06cf0eebd947a",
+                "aws:asset:is-bundled": false,
+                "aws:asset:property": "Code"
+            }
+        },
+        "sunetprods3bucketnotifcationlambdastructuredcontentdropoffsunetprods3bucketnotifcationlambdastructuredcontentdropofffAllowS3InvocationE7720AC2": {
+            "Type": "AWS::Lambda::Permission",
+            "Properties": {
+                "Action": "lambda:InvokeFunction",
+                "FunctionName": {
+                    "Fn::GetAtt": [
+                        "sunetprods3bucketnotifcationlambdastructuredcontentdropoffsunetprods3bucketnotifcationlambdastructuredcontentdropofff2344FEA8",
+                        "Arn"
+                    ]
+                },
+                "Principal": "s3.amazonaws.com",
+                "SourceArn": {
+                    "Fn::GetAtt": [
+                        "sunetprods3bucketnotifcations3external",
+                        "Arn"
+                    ]
+                }
+            },
+            "Metadata": {
+                "aws:cdk:path": "SuNetProdStack/sunetprod-s3bucketnotifcation/sunetprod-s3bucketnotifcation-lambda-structured-content-drop-off/sunetprod-s3bucketnotifcation-lambda-structured-content-drop-offf/AllowS3Invocation"
+            }
+        },
+        "sunetprods3bucketnotifcationlambdaexternalosirdropoffsunetprods3bucketnotifcationlambdaexternalosirdropofffServiceRole117BBC79": {
+            "Type": "AWS::IAM::Role",
+            "Properties": {
+                "AssumeRolePolicyDocument": {
+                    "Statement": [
+                        {
+                            "Action": "sts:AssumeRole",
+                            "Effect": "Allow",
+                            "Principal": {
+                                "Service": "lambda.amazonaws.com"
+                            }
+                        }
+                    ],
+                    "Version": "2012-10-17"
+                },
+                "ManagedPolicyArns": [
+                    {
+                        "Fn::Join": [
+                            "",
+                            [
+                                "arn:",
+                                {
+                                    "Ref": "AWS::Partition"
+                                },
+                                ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+                            ]
+                        ]
+                    },
+                    {
+                        "Fn::Join": [
+                            "",
+                            [
+                                "arn:",
+                                {
+                                    "Ref": "AWS::Partition"
+                                },
+                                ":iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole"
+                            ]
+                        ]
+                    }
+                ]
+            },
+            "Metadata": {
+                "aws:cdk:path": "SuNetProdStack/sunetprod-s3bucketnotifcation/sunetprod-s3bucketnotifcation-lambda-external-osir-drop-off/sunetprod-s3bucketnotifcation-lambda-external-osir-drop-offf/ServiceRole/Resource"
+            }
+        },
+        "sunetprods3bucketnotifcationlambdaexternalosirdropoffsunetprods3bucketnotifcationlambdaexternalosirdropofffCFD899E8": {
+            "Type": "AWS::Lambda::Function",
+            "Properties": {
+                "Code": {
+                    "S3Bucket": "p-up-cdk-01",
+                    "S3Key": "3b080d9e2e8d50d9ca4adc0a6b36863da4d88164873d575205c06cf0eebd947a.zip"
+                },
+                "Description": "Handler for S3 Bucket Events",
+                "Environment": {
+                    "Variables": {
+                        "topics": "1.0.s3OSIRevents.data",
+                        "brokers": "kafka.svc.xyz.abc:443"
+                    }
+                },
+                "FunctionName": "ExternalOsirDropOff",
+                "Handler": "main.lambda_handler",
+                "Role": {
+                    "Fn::GetAtt": [
+                        "sunetprods3bucketnotifcationlambdaexternalosirdropoffsunetprods3bucketnotifcationlambdaexternalosirdropofffServiceRole117BBC79",
+                        "Arn"
+                    ]
+                },
+                "Runtime": "python3.12",
+                "Timeout": 60,
+                "VpcConfig": {
+                    "SecurityGroupIds": [
+                        "sg-025b1a3df2337621a"
+                    ],
+                    "SubnetIds": [
+                        "subnet-02a923c9a05a9911a",
+                        "subnet-0fa28aec4c22c5ba1"
+                    ]
+                }
+            },
+            "DependsOn": [
+                "sunetprods3bucketnotifcationlambdaexternalosirdropoffsunetprods3bucketnotifcationlambdaexternalosirdropofffServiceRole117BBC79"
+            ],
+            "Metadata": {
+                "aws:cdk:path": "SuNetProdStack/sunetprod-s3bucketnotifcation/sunetprod-s3bucketnotifcation-lambda-external-osir-drop-off/sunetprod-s3bucketnotifcation-lambda-external-osir-drop-offf/Resource",
+                "aws:asset:path": "asset.3b080d9e2e8d50d9ca4adc0a6b36863da4d88164873d575205c06cf0eebd947a",
+                "aws:asset:is-bundled": false,
+                "aws:asset:property": "Code"
+            }
+        },
+        "sunetprods3bucketnotifcationlambdaexternalosirdropoffsunetprods3bucketnotifcationlambdaexternalosirdropofffAllowS3Invocation70C6EA39": {
+            "Type": "AWS::Lambda::Permission",
+            "Properties": {
+                "Action": "lambda:InvokeFunction",
+                "FunctionName": {
+                    "Fn::GetAtt": [
+                        "sunetprods3bucketnotifcationlambdaexternalosirdropoffsunetprods3bucketnotifcationlambdaexternalosirdropofffCFD899E8",
+                        "Arn"
+                    ]
+                },
+                "Principal": "s3.amazonaws.com",
+                "SourceArn": {
+                    "Fn::GetAtt": [
+                        "sunetprods3bucketnotifcations3external",
+                        "Arn"
+                    ]
+                }
+            },
+            "Metadata": {
+                "aws:cdk:path": "SuNetProdStack/sunetprod-s3bucketnotifcation/sunetprod-s3bucketnotifcation-lambda-external-osir-drop-off/sunetprod-s3bucketnotifcation-lambda-external-osir-drop-offf/AllowS3Invocation"
+            }
+        },
+        "sunetprods3bucketnotifcations3external": {
+            "Type": "AWS::S3::Bucket",
+            "Properties": {
+                "BucketName": "p-up-postmanexternal-1",
+                "NotificationConfiguration": {
+                    "LambdaConfigurations": [
+                        {
+                            "Event": "s3:ObjectCreated:*",
+                            "Filter": {
+                                "S3Key": {
+                                    "Rules": [
+                                        {
+                                            "Name": "prefix",
+                                            "Value": "NDOC4/CAI"
+                                        }
+                                    ]
+                                }
+                            },
+                            "Function": {
+                                "Fn::GetAtt": [
+                                    "sunetprods3bucketnotifcationlambdastructuredcontentdropoffsunetprods3bucketnotifcationlambdastructuredcontentdropofff2344FEA8",
+                                    "Arn"
+                                ]
+                            }
+                        },
+                        {
+                            "Event": "s3:ObjectCreated:*",
+                            "Filter": {
+                                "S3Key": {
+                                    "Rules": [
+                                        {
+                                            "Name": "prefix",
+                                            "Value": "DPP/CAI"
+                                        }
+                                    ]
+                                }
+                            },
+                            "Function": {
+                                "Fn::GetAtt": [
+                                    "sunetprods3bucketnotifcationlambdastructuredcontentdropoffsunetprods3bucketnotifcationlambdastructuredcontentdropofff2344FEA8",
+                                    "Arn"
+                                ]
+                            }
+                        },
+                        {
+                            "Event": "s3:ObjectCreated:*",
+                            "Filter": {
+                                "S3Key": {
+                                    "Rules": [
+                                        {
+                                            "Name": "prefix",
+                                            "Value": "NDOC4/OSIR"
+                                        }
+                                    ]
+                                }
+                            },
+                            "Function": {
+                                "Fn::GetAtt": [
+                                    "sunetprods3bucketnotifcationlambdaexternalosirdropoffsunetprods3bucketnotifcationlambdaexternalosirdropofffCFD899E8",
+                                    "Arn"
+                                ]
+                            }
+                        },
+                        {
+                            "Event": "s3:ObjectCreated:*",
+                            "Filter": {
+                                "S3Key": {
+                                    "Rules": [
+                                        {
+                                            "Name": "prefix",
+                                            "Value": "DPP/OSIR"
+                                        }
+                                    ]
+                                }
+                            },
+                            "Function": {
+                                "Fn::GetAtt": [
+                                    "sunetprods3bucketnotifcationlambdaexternalosirdropoffsunetprods3bucketnotifcationlambdaexternalosirdropofffCFD899E8",
+                                    "Arn"
+                                ]
+                            }
+                        }
+                    ]
+                }
+            },
+            "Metadata": {
+                "aws:cdk:path": "SuNetProdStack/sunetprod-s3bucketnotifcation/sunetprod-s3bucketnotifcations3external"
+            }
+        },
+        "sunetprods3bucketnotifcations3externalpolicy": {
+            "Type": "AWS::S3::BucketPolicy",
+            "Properties": {
+                "Bucket": {
+                    "Ref": "sunetprods3bucketnotifcations3external"
+                },
+                "PolicyDocument": {
+                    "Version": "2012-10-17",
+                    "Statement": [
+                        {
+                            "Effect": "Deny",
+                            "Principal": {
+                                "AWS": "*"
+                            },
+                            "Action": "s3:*",
+                            "Resource": [
+                                {
+                                    "Fn::Join": [
+                                        "",
+                                        [
+                                            "arn:aws-iso:s3:::",
+                                            {
+                                                "Ref": "sunetprods3bucketnotifcations3external"
+                                            }
+                                        ]
+                                    ]
+                                },
+                                {
+                                    "Fn::Join": [
+                                        "",
+                                        [
+                                            "arn:aws-iso:s3:::",
+                                            {
+                                                "Ref": "sunetprods3bucketnotifcations3external"
+                                            },
+                                            "/*"
+                                        ]
+                                    ]
+                                }
+                            ],
+                            "Condition": {
+                                "Bool": {
+                                    "aws:SecureTransport": "false"
+                                }
+                            }
+                        },
+                        {
+                            "Effect": "Deny",
+                            "Principal": {
+                                "AWS": "*"
+                            },
+                            "Action": "s3:DeleteObjectVersion",
+                            "Resource": [
+                                {
+                                    "Fn::Join": [
+                                        "",
+                                        [
+                                            "arn:aws-iso:s3:::",
+                                            {
+                                                "Ref": "sunetprods3bucketnotifcations3external"
+                                            }
+                                        ]
+                                    ]
+                                },
+                                {
+                                    "Fn::Join": [
+                                        "",
+                                        [
+                                            "arn:aws-iso:s3:::",
+                                            {
+                                                "Ref": "sunetprods3bucketnotifcations3external"
+                                            },
+                                            "/*"
+                                        ]
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "Sid": "AllowNDOC4ListBucket",
+                            "Effect": "Allow",
+                            "Principal": {
+                                "AWS": "arn:aws-iso:iam::9999999999:user/<ndoc4_user_placeholder>"
+                            },
+                            "Action": "s3:ListBucket",
+                            "Resource": {
+                                "Fn::Join": [
+                                    "",
+                                    [
+                                        "arn:aws-iso:s3:::",
+                                        {
+                                            "Ref": "sunetprods3bucketnotifcations3external"
+                                        }
+                                    ]
+                                ]
+                            }
+                        },
+                        {
+                            "Sid": "AllowNDOC4ObjectAccess",
+                            "Effect": "Allow",
+                            "Principal": {
+                                "AWS": "arn:aws-iso:iam::9999999999:user/<ndoc4_user_placeholder>"
+                            },
+                            "Action": [
+                                "s3:GetObject",
+                                "s3:PutObject",
+                                "s3:GetObjectTagging",
+                                "s3:DeleteObject"
+                            ],
+                            "Resource": {
+                                "Fn::Join": [
+                                    "",
+                                    [
+                                        "arn:aws-iso:s3:::",
+                                        {
+                                            "Ref": "sunetprods3bucketnotifcations3external"
+                                        },
+                                        "/NDOC4/*"
+                                    ]
+                                ]
+                            }
+                        }
+                    ]
+                }
+            },
+            "Metadata": {
+                "aws:cdk:path": "SuNetProdStack/sunetprod-s3bucketnotifcation/sunetprod-s3bucketnotifcations3external-policy"
+            }
+        }
+    }
+}

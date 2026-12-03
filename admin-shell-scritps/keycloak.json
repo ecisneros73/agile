@@ -1,0 +1,230 @@
+{
+    "Resources": {
+        "sunetprodkeycloakk8saurorasunetprodkeycloakk8sauroradbmasterusersecret4850F6C7": {
+            "Type": "AWS::SecretsManager::Secret",
+            "Properties": {
+                "Description": "Database master user credentials",
+                "GenerateSecretString": {
+                    "ExcludePunctuation": true,
+                    "GenerateStringKey": "password",
+                    "PasswordLength": 16,
+                    "SecretStringTemplate": "{\"username\": \"postgres\"}"
+                },
+                "Name": "p-up-aurkck8s-1-user-secret",
+                "Tags": [
+                    { "Key": "funding", "Value": "osic" },
+                    { "Key": "task_order", "Value": "5" },
+                    { "Key": "team", "Value": "infra" }
+                ]
+            },
+            "UpdateReplacePolicy": "Delete",
+            "DeletionPolicy": "Delete"
+        },
+        "sunetprodkeycloakk8saurorasunetprodkeycloakk8sauroradbmasterusersecretAttachment9DB5B8D0": {
+            "Type": "AWS::SecretsManager::SecretTargetAttachment",
+            "Properties": {
+                "SecretId": {
+                    "Ref": "sunetprodkeycloakk8saurorasunetprodkeycloakk8sauroradbmasterusersecret4850F6C7"
+                },
+                "TargetId": {
+                    "Ref": "sunetprodkeycloakk8saurorasunetprodkeycloakk8sauroradbc8039AD3A"
+                },
+                "TargetType": "AWS::RDS::DBCluster"
+            }
+        },
+        "sunetprodkeycloakk8saurorasunetprodkeycloakk8sauroradbsng138C74D2": {
+            "Type": "AWS::RDS::DBSubnetGroup",
+            "Properties": {
+                "DBSubnetGroupDescription": "DB subnet group for p-up-aurkck8s-1",
+                "SubnetIds": [
+                    "subnet-0528019040e704268",
+                    "subnet-08c086397cc072c29"
+                ],
+                "Tags": [
+                    { "Key": "funding", "Value": "osic" },
+                    { "Key": "task_order", "Value": "5" },
+                    { "Key": "team", "Value": "infra" }
+                ]
+            },
+            "UpdateReplacePolicy": "Delete",
+            "DeletionPolicy": "Delete"
+        },
+        "sunetprodkeycloakk8saurorasunetprodkeycloakk8sauroradbsg78F8479B": {
+            "Type": "AWS::EC2::SecurityGroup",
+            "Properties": {
+                "GroupDescription": "SuNetProdStack/sunetprod-keycloak_k8s/sunetprod-keycloak_k8s-aurora/sunetprod-keycloak_k8s-auroradbsg",
+                "SecurityGroupEgress": [
+                    {
+                        "CidrIp": "0.0.0.0/0",
+                        "Description": "Allow all outbound traffic by default",
+                        "IpProtocol": "-1"
+                    }
+                ],
+                "SecurityGroupIngress": [
+                    {
+                        "Description": "Allow port 5432 for database connection from only within the VPC (vpc-sunetprodvpcsunetprodvpc)",
+                        "FromPort": 5432,
+                        "IpProtocol": "tcp",
+                        "SourceSecurityGroupId": "sg-025b1a3df2337621a",
+                        "ToPort": 5432
+                    }
+                ],
+                "Tags": [
+                    { "Key": "funding", "Value": "osic" },
+                    { "Key": "task_order", "Value": "5" },
+                    { "Key": "team", "Value": "infra" }
+                ],
+                "VpcId": "vpc-03904939c265071d1"
+            }
+        },
+        "sunetprodkeycloakk8saurorasunetprodkeycloakk8sauroradbsgfromsgsunetsgprodIndirectPort2F518803": {
+            "Type": "AWS::EC2::SecurityGroupIngress",
+            "Properties": {
+                "Description": "Allow Incoming Traffic on PSQL from Common SG",
+                "FromPort": {
+                    "Fn::GetAtt": [
+                        "sunetprodkeycloakk8saurorasunetprodkeycloakk8sauroradbc8039AD3A",
+                        "Endpoint.Port"
+                    ]
+                },
+                "GroupId": {
+                    "Fn::GetAtt": [
+                        "sunetprodkeycloakk8saurorasunetprodkeycloakk8sauroradbsg78F8479B",
+                        "GroupId"
+                    ]
+                },
+                "IpProtocol": "tcp",
+                "SourceSecurityGroupId": "sg-025b1a3df2337621a",
+                "ToPort": {
+                    "Fn::GetAtt": [
+                        "sunetprodkeycloakk8saurorasunetprodkeycloakk8sauroradbc8039AD3A",
+                        "Endpoint.Port"
+                    ]
+                }
+            }
+        },
+        "sunetprodkeycloakk8saurorasunetprodkeycloakk8sauroradbcParameterGroup68E9F9BC": {
+            "Type": "AWS::RDS::DBClusterParameterGroup",
+            "Properties": {
+                "Description": "Cluster parameter group for aurora-postgresql17",
+                "Family": "aurora-postgresql17",
+                "Parameters": {
+                    "shared_preload_libraries": "pgaudit",
+                    "pgaudit.log": "all",
+                    "statement_timeout": "10000",
+                    "rds.accepted_password_auth_method": "scram"
+                },
+                "Tags": [
+                    { "Key": "CT_CLAP_IGNORE", "Value": "True" },
+                    { "Key": "funding", "Value": "osic" },
+                    { "Key": "task_order", "Value": "5" },
+                    { "Key": "team", "Value": "infra" }
+                ]
+            }
+        },
+        "sunetprodkeycloakk8saurorasunetprodkeycloakk8sauroradbc8039AD3A": {
+            "Type": "AWS::RDS::DBCluster",
+            "Properties": {
+                "BackupRetentionPeriod": 7,
+                "CopyTagsToSnapshot": true,
+                "DBClusterIdentifier": "p-up-aurkck8s-1",
+                "DBClusterParameterGroupName": {
+                    "Ref": "sunetprodkeycloakk8saurorasunetprodkeycloakk8sauroradbcParameterGroup68E9F9BC"
+                },
+                "DBSubnetGroupName": {
+                    "Ref": "sunetprodkeycloakk8saurorasunetprodkeycloakk8sauroradbsng138C74D2"
+                },
+                "DatabaseName": "keycloak",
+                "EnableCloudwatchLogsExports": [
+                    "postgresql"
+                ],
+                "Engine": "aurora-postgresql",
+                "EngineVersion": "17.7",
+                "MasterUserPassword": {
+                    "Fn::Join": [
+                        "",
+                        [
+                            "{{resolve:secretsmanager:",
+                            {
+                                "Ref": "sunetprodkeycloakk8saurorasunetprodkeycloakk8sauroradbmasterusersecret4850F6C7"
+                            },
+                            ":SecretString:password::}}"
+                        ]
+                    ]
+                },
+                "MasterUsername": {
+                    "Fn::Join": [
+                        "",
+                        [
+                            "{{resolve:secretsmanager:",
+                            {
+                                "Ref": "sunetprodkeycloakk8saurorasunetprodkeycloakk8sauroradbmasterusersecret4850F6C7"
+                            },
+                            ":SecretString:username::}}"
+                        ]
+                    ]
+                },
+                "Port": 5432,
+                "Tags": [
+                    { "Key": "CT_CLAP_IGNORE", "Value": "True" },
+                    { "Key": "funding", "Value": "osic" },
+                    { "Key": "task_order", "Value": "5" },
+                    { "Key": "team", "Value": "infra" }
+                ],
+                "VpcSecurityGroupIds": [
+                    {
+                        "Fn::GetAtt": [
+                            "sunetprodkeycloakk8saurorasunetprodkeycloakk8sauroradbsg78F8479B",
+                            "GroupId"
+                        ]
+                    }
+                ]
+            },
+            "UpdateReplacePolicy": "Snapshot",
+            "DeletionPolicy": "Snapshot"
+        },
+        "sunetprodkeycloakk8saurorasunetprodkeycloakk8sauroradbcwriterE803B5FF": {
+            "Type": "AWS::RDS::DBInstance",
+            "Properties": {
+                "DBClusterIdentifier": {
+                    "Ref": "sunetprodkeycloakk8saurorasunetprodkeycloakk8sauroradbc8039AD3A"
+                },
+                "DBInstanceClass": "db.t4g.medium",
+                "DBInstanceIdentifier": "p-up-aurkck8s-1-writer",
+                "Engine": "aurora-postgresql",
+                "PromotionTier": 0,
+                "Tags": [
+                    { "Key": "CT_CLAP_IGNORE", "Value": "True" },
+                    { "Key": "funding", "Value": "osic" },
+                    { "Key": "task_order", "Value": "5" },
+                    { "Key": "team", "Value": "infra" }
+                ]
+            },
+            "UpdateReplacePolicy": "Delete",
+            "DeletionPolicy": "Delete"
+        },
+        "sunetprodkeycloakk8saurorasunetprodkeycloakk8sauroradbcsunetprodkeycloakk8saurorareaderB3A4978E": {
+            "Type": "AWS::RDS::DBInstance",
+            "Properties": {
+                "DBClusterIdentifier": {
+                    "Ref": "sunetprodkeycloakk8saurorasunetprodkeycloakk8sauroradbc8039AD3A"
+                },
+                "DBInstanceClass": "db.t4g.medium",
+                "DBInstanceIdentifier": "p-up-aurkck8s-1-reader",
+                "Engine": "aurora-postgresql",
+                "PromotionTier": 2,
+                "Tags": [
+                    { "Key": "CT_CLAP_IGNORE", "Value": "True" },
+                    { "Key": "funding", "Value": "osic" },
+                    { "Key": "task_order", "Value": "5" },
+                    { "Key": "team", "Value": "infra" }
+                ]
+            },
+            "DependsOn": [
+                "sunetprodkeycloakk8saurorasunetprodkeycloakk8sauroradbcwriterE803B5FF"
+            ],
+            "UpdateReplacePolicy": "Delete",
+            "DeletionPolicy": "Delete"
+        }
+    }
+}
