@@ -1,0 +1,62 @@
+
+---
+- name: Update AWS EC2 Linux server hostnames
+  hosts: all
+  become: true
+  gather_facts: true
+  serial: 1
+  any_errors_fatal: true
+
+  tasks:
+
+    - name: Display current and required hostname
+      ansible.builtin.debug:
+        msg:
+          - "Current hostname: {{ ansible_hostname }}"
+          - "Required hostname: {{ inventory_hostname }}"
+          - "Private IP: {{ ansible_host }}"
+
+    - name: Collect service information
+      ansible.builtin.service_facts:
+
+    - name: Prevent renaming active cluster nodes
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.services.get('rke2-server.service', {}).get('state', '') != 'running'
+          - ansible_facts.services.get('rke2-agent.service', {}).get('state', '') != 'running'
+          - ansible_facts.services.get('elasticsearch.service', {}).get('state', '') != 'running'
+        fail_msg: "Active cluster service detected. Coordinate the node rename before proceeding."
+
+    - name: Check cloud-init configuration
+      ansible.builtin.stat:
+        path: /etc/cloud/cloud.cfg.d
+      register: cloud_init
+
+    - name: Prevent cloud-init from resetting hostname
+      ansible.builtin.copy:
+        dest: /etc/cloud/cloud.cfg.d/99-preserve-hostname.cfg
+        content: |
+          preserve_hostname: true
+        owner: root
+        group: root
+        mode: '0644'
+      when: cloud_init.stat.isdir | default(false)
+
+    - name: Update Linux hostname
+      ansible.builtin.hostname:
+        name: "{{ inventory_hostname }}"
+        use: systemd
+
+    - name: Verify new hostname
+      ansible.builtin.command: hostnamectl --static
+      register: hostname_result
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: Validate hostname
+      ansible.builtin.assert:
+        that:
+          - hostname_result.stdout == inventory_hostname
+        success_msg: "Hostname successfully updated to {{ inventory_hostname }}"
+        fail_msg: "Hostname validation failed"
+      when: not ansible_check_mode
